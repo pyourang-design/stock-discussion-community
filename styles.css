@@ -1077,3 +1077,7 @@ body { padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom)); 
 .hot-rate { padding: 2px 8px; border-radius: 8px; background: rgba(240,66,82,.12); font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hot-rate.down { background: rgba(52,133,250,.14); }
 @media (max-width: 600px) { .hot-controls { padding: 10px 12px 8px; gap: 8px; } .hot-row { padding: 11px 12px; gap: 10px; } .hot-group { padding: 6px 11px; } }
+@media (max-width: 600px) {
+  .hot-groups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-x: visible; }
+  .hot-groups .hot-group { justify-content: center; padding: 6px 4px; font-size: .84rem; white-space: nowrap; }
+}
