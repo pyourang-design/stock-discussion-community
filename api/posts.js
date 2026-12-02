@@ -86,19 +86,24 @@ const isColumnCode = c => c === COLUMN_CODE || c === SIHWANG_CODE;  // 운영자
 const COLUMN_MAX = 5000;  // 주식 강의 본문 (2026-11-17 2000→5000, 3000자 이상 보강 칼럼)
 const SIHWANG_MAX = 3000;  // 주식 시황 본문 (표·그래프 블록은 빼고 셈, api/_rich.js richTextLength)
 const SIHWANG_RAW_MAX = 12000;  // 주식 시황 블록까지 합친 전체 길이
-const checkColumn = (code, content) => {
-  if (code !== SIHWANG_CODE) return checkContent(content, COLUMN_MAX);
+// 주식 시황 규칙: 표·그래프 블록을 뺀 글 3000자 + 블록까지 12000자 (종목·업종 게시판 운영자 글도 같은 규칙)
+const checkRich = content => {
   content = checkContent(content, SIHWANG_RAW_MAX);
   const n = richTextLength(content);
   if (n > SIHWANG_MAX) throw new BadRequest(`표·그래프를 뺀 본문은 최대 ${SIHWANG_MAX}자까지입니다 (지금 ${n}자)`);
   return content;
 };
+const checkColumn = (code, content) => code === SIHWANG_CODE ? checkRich(content) : checkContent(content, COLUMN_MAX);
+// 종목·업종 게시판 운영자 글(관리자 모드, AI 글 제외): 주식 시황처럼 3000자·표·그래프·사진 (2026-12-02) — 회원·비회원 글은 1000자 글자만 그대로
+const isOpBoardPost = p => Boolean(p?.official) && !p.ai && !isColumnCode(p.code);
+const RICH_MARK_RE = /\[사진:\/img\/|^\[(표|막대|선|봉)(?::[^\]\n]*)?\]$/m;  // 사진·그림 블록이 있는 글만 HTML로 (없으면 기존처럼 글자 그대로)
+const OP_IMG_POSTS = 'opimgposts';  // 사진이 든 종목 게시판 운영자 글 id (사진 저장소 정리 때 '쓰는 사진'으로 셈)
 // 칼럼 목록용 제목·날짜 (hash colmeta:{게시판} = 글 id → {id,title,ts}) — 목록을 열 때 본문(최대 3000자 × 200편)을 DB에서 읽지 않게
 // 글쓰기·수정·삭제 때 함께 바꾸고, 없는 글(2026-10-21 이전 글)은 목록을 열 때 한 번 채움
 const colMetaKey = code => `colmeta:${code}`;
 const colMeta = p => JSON.stringify({ id: p.id, title: p.title || '', ts: p.ts });
 const SIHWANG_DRAFT_KEYS = { kr: 'sihwang:draft', us: 'sihwang:draft:us', weekly: 'sihwang:draft:weekly' };  // 루틴이 쓴 초안: 국내 장 마감(16시)·미국 장 마감(아침 8시) (functions/api/sihwang.js)
-const withHtml = p => isColumnCode(p.code) && !p.blind ? { ...p, html: renderRich(p.content) } : p;  // 칼럼 본문 표·그래프
+const withHtml = p => !p.blind && (isColumnCode(p.code) || (isOpBoardPost(p) && RICH_MARK_RE.test(p.content))) ? { ...p, html: renderRich(p.content) } : p;  // 칼럼·운영자 글 본문 표·그래프·사진
 const COLUMN_TITLE_MAX = 100;
 // 칼럼 본문 사진 [사진:/img/{id}] → 사진 저장소(Workers KV, 키 img:{id}) 정리용
 const IMG_TAG_RE = /\[사진:\/img\/([0-9a-f]{24}\.(?:webp|jpg|png|gif))\]/g;
@@ -121,8 +126,8 @@ async function imageStats(env, cleanup) {
     keys.push(...r.keys);
     cursor = r.list_complete ? null : r.cursor;
   } while (cursor && keys.length < 20000);
-  const [a, b] = await redis([['LRANGE', `posts:${COLUMN_CODE}`, 0, -1], ['LRANGE', `posts:${SIHWANG_CODE}`, 0, -1]]);
-  const ids = [...(a || []), ...(b || [])];
+  const [a, b, c] = await redis([['LRANGE', `posts:${COLUMN_CODE}`, 0, -1], ['LRANGE', `posts:${SIHWANG_CODE}`, 0, -1], ['SMEMBERS', OP_IMG_POSTS]]);
+  const ids = [...(a || []), ...(b || []), ...(c || [])];
   const [raws] = ids.length ? await redis([['MGET', ...ids.map(id => `post:${id}`)]]) : [[]];
   const used = new Set();
   for (const r of raws || []) if (r) for (const id of imagesIn(JSON.parse(r).content)) used.add(id);
@@ -371,8 +376,10 @@ async function removePost(post, env) {
     ['SREM', pinKey(post.code), post.id],
     ['HINCRBY', 'postcount', post.code, -1],
     isColumnCode(post.code) ? ['HDEL', colMetaKey(post.code), post.id] : ['ECHO', ''],
+    ['SREM', OP_IMG_POSTS, post.id],
   ]);
-  if (isColumnCode(post.code)) await deleteImages(env, [...imagesIn(post.content)]).catch(e => console.error('column image delete', e));
+  // 사진 삭제는 운영자 글만 (일반 글에 남의 사진 주소를 적어 두고 지워 칼럼 사진을 없애지 못하게)
+  if (isColumnCode(post.code) || isOpBoardPost(post)) await deleteImages(env, [...imagesIn(post.content)]).catch(e => console.error('column image delete', e));
   return { deleted: post.id, code: post.code };
 }
 
@@ -510,7 +517,7 @@ async function loadPosts(ids, cid) {
     if (p.blind) p.content = BLIND_TEXT;
     Object.assign(p, voteFields(r.slice(1, 5)));
     p.views = Number(r[5]) || 0;
-    posts.push(p);
+    posts.push(isColumnCode(p.code) ? p : withHtml(p));  // 종목 게시판 운영자 글의 사진·표·그래프 (칼럼은 목록에 본문을 안 보내므로 그대로)
   });
   return posts;
 }
@@ -801,7 +808,7 @@ async function handlePost(b, env = {}) {
     const column = isColumnCode(b.code);
     if (column && !official) throw new BadRequest(`${b.code === SIHWANG_CODE ? '주식 시황' : '주식 강의'}는 관리자 모드에서만 쓸 수 있습니다`);
     const title = column ? checkTitle(b.title) : null;
-    const content = column ? checkColumn(b.code, b.content) : checkContent(b.content, MAX_CONTENT);
+    const content = column ? checkColumn(b.code, b.content) : official ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);
     const sentiment = SENTIMENTS.includes(b.sentiment) ? b.sentiment : 'neutral';
 
     // 도배 방지: 같은 브라우저에서 5초에 1건
@@ -819,6 +826,7 @@ async function handlePost(b, env = {}) {
       column ? ['HSET', colMetaKey(b.code), id, colMeta(post)] : ['ECHO', ''],
       isPinPost(post) ? ['SADD', pinKey(b.code), id] : ['ECHO', ''],  // 운영자 종목 체크포인트 → 상단 고정
       official && b.code === SIHWANG_CODE && SIHWANG_DRAFT_KEYS[b.fromDraft] ? ['DEL', SIHWANG_DRAFT_KEYS[b.fromDraft]] : ['ECHO', ''],  // 초안을 불러와 올렸으면 그 초안은 지움
+      isOpBoardPost(post) && imagesIn(content).size ? ['SADD', OP_IMG_POSTS, id] : ['ECHO', ''],
     ]);
     return { post: withHtml({ ...publicPost(post), likes: 0, dislikes: 0, liked: false, disliked: false }) };
   }
@@ -826,15 +834,17 @@ async function handlePost(b, env = {}) {
   if (b.action === 'edit') {
     const post = await authorize(String(b.id ?? ''), b.password, b.token, b.adminKey, b._ip);
     if (post.blind) throw new BadRequest('블라인드 처리된 글은 수정할 수 없습니다');
-    const oldImages = isColumnCode(post.code) ? imagesIn(post.content) : new Set();
+    const opPost = isOpBoardPost(post);
+    const oldImages = isColumnCode(post.code) || opPost ? imagesIn(post.content) : new Set();
     if (isColumnCode(post.code)) post.title = checkTitle(b.title);
-    post.content = isColumnCode(post.code) ? checkColumn(post.code, b.content) : checkContent(b.content, MAX_CONTENT);
+    post.content = isColumnCode(post.code) ? checkColumn(post.code, b.content) : opPost ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);
     if (SENTIMENTS.includes(b.sentiment)) post.sentiment = b.sentiment;
     post.editedTs = Date.now();
     const [saved] = await redis([['SET', `post:${post.id}`, JSON.stringify(post), 'XX']]);
     if (saved !== 'OK') throw new BadRequest('게시글이 없습니다');
     await redis([[isPinPost(post) ? 'SADD' : 'SREM', pinKey(post.code), post.id]]);  // 체크포인트 머리말을 넣거나 빼면 고정도 따라감
     if (isColumnCode(post.code)) await redis([['HSET', colMetaKey(post.code), post.id, colMeta(post)]]);
+    if (opPost) await redis([[imagesIn(post.content).size ? 'SADD' : 'SREM', OP_IMG_POSTS, post.id]]);
     if (oldImages.size) { const now = imagesIn(post.content); await deleteImages(env, [...oldImages].filter(x => !now.has(x))).catch(e => console.error('column image delete', e)); }
     return { post: withHtml({ ...publicPost(post), ...voteFields(await redis(voteCmds(post.id, b.cid))) }) };
   }

@@ -749,6 +749,10 @@ body.admin-mode .site-footer { padding-bottom: 76px; }
 .ai-detail > .btn-more { display: block; margin-top: 6px; }
 /* 긴 토론글은 4줄까지만 (app.js postTextHtml · '더 보기'로 펼침) */
 .post-body.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+/* 종목 게시판 운영자 글의 사진·표·그래프 (api/posts.js withHtml): 줄 수 대신 높이로 접음 */
+.post-body.op-rich { margin-top: 0; line-height: 1.6; }
+.post-body.op-rich > p:last-child { margin-bottom: 0; }
+.post-body.op-rich.clamp { display: block; max-height: 9.6em; -webkit-line-clamp: unset; line-clamp: none; overflow: hidden; }
 .ai-summary { font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; }
 .ai-detail { margin-top: 8px; }
 .ai-detail .post-body { margin-top: 4px; }

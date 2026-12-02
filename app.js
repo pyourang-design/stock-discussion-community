@@ -1054,10 +1054,14 @@ const OP_CODES = { COLNEWS: 'sihwang', COLMKT: 'column' };  // 게시판 코드 
 const isColumnTab = () => Boolean(OP_BOARDS[currentModalTab]) && Boolean(currentStock?.isMarket);
 const opBoard = () => OP_BOARDS[currentModalTab];
 const boardCodeNow = () => isColumnTab() ? opBoard().code : currentStock.code;  // 지금 보고 있는 게시판 (토론 또는 칼럼)
-const postMax = () => isColumnTab() ? opBoard().max : POST_MAX;
-const postRawMax = () => isColumnTab() ? (opBoard().rawMax || opBoard().max) : POST_MAX;  // 입력 칸 maxlength
+// 종목·업종 게시판 운영자 글(관리자 모드): 주식 시황과 같은 규칙 — 표·그래프 뺀 3000자, 블록까지 12000자, 사진 넣기 (api/posts.js checkRich)
+const OP_POST = { max: OP_BOARDS.sihwang.max, rawMax: OP_BOARDS.sihwang.rawMax };
+const opWrite = () => !isColumnTab() && isAdmin();  // 지금 글쓰기 상자가 종목 게시판 운영자 글인지
+const isOpBoardPost = p => Boolean(p?.official) && !p.ai && !OP_CODES[p.code];
+const postMax = () => isColumnTab() ? opBoard().max : opWrite() ? OP_POST.max : POST_MAX;
+const postRawMax = () => isColumnTab() ? (opBoard().rawMax || opBoard().max) : opWrite() ? OP_POST.rawMax : POST_MAX;  // 입력 칸 maxlength
 const RICH_BLOCK_RE = /^\[(표|막대|선|봉)(?::[^\]\n]*)?\]\n[\s\S]*?\n\[\/\1\]$/gm;  // 표·그래프 블록 (api/_rich.js)
-const richLen = text => isColumnTab() && opBoard().rawMax ? String(text).replace(RICH_BLOCK_RE, '').trim().length : String(text).length;
+const richLen = text => (isColumnTab() && opBoard().rawMax) || opWrite() ? String(text).replace(RICH_BLOCK_RE, '').trim().length : String(text).length;
 let columnOpenId = null;   // 운영자 칼럼: 목록(제목만)에서 연 글 id, null이면 목록
 // 칼럼 본문 사진: 본문에 [사진:/img/{id}] 로 저장 → 화면에서 그림으로 (사진 주소 형식이 정확할 때만)
 const COLUMN_IMG_RE = /\[사진:(\/img\/[0-9a-f]{24}\.(?:webp|jpg|png|gif))\]/g;
@@ -1137,6 +1141,8 @@ function postBodyHtml(p) {
   return postTextHtml(p);
 }
 function postTextHtml(p) {
+  // 운영자 글에 사진·표·그래프가 있으면 서버가 그린 HTML (api/posts.js withHtml), 길면 접어 둠
+  if (p.html != null) return `<div class="post-body col-body rich op-rich clamp">${p.html}</div><button class="btn-more" data-act="toggleMore">더 보기</button>`;
   const text = String(p.content || '');
   const maybeLong = text.length > POST_PREVIEW || text.split('\n').length > POST_PREVIEW_LINES;
   return `<div class="post-body${maybeLong ? ' clamp' : ''}">${escHtml(text)}</div>${maybeLong ? '<button class="btn-more" data-act="toggleMore">더 보기</button>' : ''}`;
@@ -1648,10 +1654,10 @@ function editFormHtml(p) {
   return `
       <div class="post-form">
         ${OP_CODES[p.code] ? `<input id="editTitle" type="text" maxlength="100" placeholder="${OP_BOARDS[OP_CODES[p.code]].unit} 제목" value="${escHtml(p.title || '')}">` : ''}
-        <textarea id="editContent" maxlength="${postRawMax()}" rows="4">${escHtml(p.content)}</textarea>
+        <textarea id="editContent" maxlength="${OP_CODES[p.code] ? postRawMax() : isOpBoardPost(p) ? OP_POST.rawMax : POST_MAX}" rows="${isOpBoardPost(p) ? 8 : 4}">${escHtml(p.content)}</textarea>
         <div class="post-form-row">
           ${noPassword(p) ? '' : `<input id="actionPassword" type="password" placeholder="비밀번호" maxlength="${PW_MAX}" autocomplete="off">`}
-          ${OP_CODES[p.code] && isAdmin() ? `<button type="button" class="btn-tool btn-col-img" data-act="pickImage" data-target="editContent">🖼 사진 넣기</button>` : ''}
+          ${(OP_CODES[p.code] || isOpBoardPost(p)) && isAdmin() ?`<button type="button" class="btn-tool btn-col-img" data-act="pickImage" data-target="editContent">🖼 사진 넣기</button>` : ''}
           <button class="btn-submit" data-id="${escHtml(p.id)}" data-act="savePostEdit">저장</button>
           <button class="btn-cancel" data-act="closePostAction">취소</button>
         </div>
@@ -1980,11 +1986,12 @@ function renderWriteBox() {
   document.querySelector('.write-box').classList.toggle('hidden', column && (!isAdmin() || Boolean(columnOpenId)));  // 칼럼은 관리자 모드에서만 쓰기
   const ta = document.getElementById('postContent');
   ta.maxLength = postRawMax();
-  ta.placeholder = column ? `${opBoard().unit} 본문을 작성하세요 (최대 ${opBoard().max.toLocaleString()}자${opBoard().rawMax ? ', 표·그래프 제외' : ''})` : '의견을 남겨보세요...';
-  ta.rows = column ? 8 : 3;
+  ta.placeholder = column ? `${opBoard().unit} 본문을 작성하세요 (최대 ${opBoard().max.toLocaleString()}자${opBoard().rawMax ? ', 표·그래프 제외' : ''})`
+    : opWrite() ? `운영자 글 (최대 ${OP_POST.max.toLocaleString()}자, 표·그래프 제외 · 사진 넣기 가능)` : '의견을 남겨보세요...';
+  ta.rows = column ? 8 : opWrite() ? 6 : 3;
   document.getElementById('postTitle').classList.toggle('hidden', !column);
   if (column) document.getElementById('postTitle').placeholder = `${opBoard().unit} 제목 (최대 100자)`;
-  document.getElementById('btnColImg').classList.toggle('hidden', !(column && isAdmin()));
+  document.getElementById('btnColImg').classList.toggle('hidden', !isAdmin());  // 칼럼·종목 게시판 모두 운영자만
   updateCharCount();
   const asMember = Boolean(member) || isAdmin();
   document.getElementById('writeGuest').classList.toggle('hidden', asMember);
