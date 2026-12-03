@@ -73,6 +73,35 @@ async function publishStock(b, code, us, summary, content, chars) {
   return { published: true, id, code, name, chars, rawChars: content.length, summary, html: renderRich(content) };
 }
 
+
+// 주식 시황(COLNEWS) 게시판에 운영자 글로 바로 등록 (api/posts.js create asOperator와 같은 형태)
+const SIHWANG_AUTO_PUBLISH = true;
+const SIHWANG_BOARD = 'COLNEWS';
+async function publishSihwang(market, title, content) {
+  const now = Date.now(), date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10), key = `sihwangpub:${market}:${date}`;
+  const [prevId] = await redis([['GET', key]]);
+  if (prevId) {
+    const [raw] = await redis([['GET', `post:${prevId}`]]);
+    if (raw) {  // 같은 날 다시 저장 → 올라간 글을 고침
+      const post = { ...JSON.parse(raw), title, content };
+      await redis([['SET', `post:${prevId}`, JSON.stringify(post)], ['HSET', `colmeta:${SIHWANG_BOARD}`, prevId, JSON.stringify({ id: prevId, title, ts: post.ts })]]);
+      return { id: prevId, updated: true };
+    }
+  }
+  const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
+  const post = { id, code: SIHWANG_BOARD, nick: '운영자', title, content, sentiment: 'neutral', ts: now, official: true };
+  await redis([
+    ['SET', `post:${id}`, JSON.stringify(post)],
+    ['LPUSH', `posts:${SIHWANG_BOARD}`, id],
+    ['LPUSH', 'author:운영자', id],
+    ['HINCRBY', 'postcount', SIHWANG_BOARD, 1],
+    ['HSET', `colmeta:${SIHWANG_BOARD}`, id, JSON.stringify({ id, title, ts: now })],
+    ['DEL', DRAFT_KEYS[market]],
+    ['SET', key, id, 'EX', 3 * 86400],
+  ]);
+  return { id, updated: false };
+}
+
 // 종목 초안: 데이터 받기·저장 (응답은 객체, 잘못된 요청은 { error })
 async function stockOp(b, request) {
   const now = Date.now();
@@ -123,6 +152,10 @@ export async function onRequestPost({ request, env }) {
       const chars = richTextLength(content);
       if (!chars || chars > CONTENT_MAX) return json({ error: `표·그래프를 뺀 본문은 1~${CONTENT_MAX}자 (지금 ${chars}자)` }, 400);
       if (content.length > RAW_MAX) return json({ error: `표·그래프까지 합친 본문은 ${RAW_MAX}자까지 (지금 ${content.length}자)` }, 400);
+      if (SIHWANG_AUTO_PUBLISH) {  // 2026-12-04 사용자 요청: 시황도 검토 없이 바로 등록 (같은 날 같은 종류를 다시 저장하면 새 글을 만들지 않고 그 글을 고침)
+        const r = await publishSihwang(market, title, content);
+        return json({ saved: true, published: true, id: r.id, updated: r.updated, chars, rawChars: content.length, html: renderRich(content) });
+      }
       const draft = { title, content, ts: Date.now() };
       await redis([['SET', DRAFT_KEYS[market], JSON.stringify(draft), 'EX', 7 * 86400]]);
       // 저장한 그대로의 화면용 HTML을 돌려줌 (표·그래프 문법이 제대로 그려졌는지 루틴이 확인)
