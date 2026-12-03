@@ -84,8 +84,9 @@ export async function stockCandidates(now, origin) {
 export async function stockDetail(code, now) {
   const s = BOARD.get(code);
   if (!s) return { error: '사이트 종목 게시판에 없는 종목' };
-  const [integ, chart, disc, news, ops] = await Promise.all([
+  const [integ, basic, chart, disc, news, ops] = await Promise.all([
     settle(getJson(`https://m.stock.naver.com/api/stock/${code}/integration`)),
+    settle(getJson(`https://m.stock.naver.com/api/stock/${code}/basic`)),
     settle(getJson(`https://api.stock.naver.com/chart/domestic/item/${code}?periodType=dayCandle`)),
     settle(getJson(`https://m.stock.naver.com/api/stock/${code}/disclosure?pageSize=15&page=1`)),
     settle(getJson(`https://m.stock.naver.com/api/news/stock/${code}?pageSize=20&page=1`)),
@@ -98,6 +99,8 @@ export async function stockDetail(code, now) {
   if (lastOps[0]) { const [r] = await redis([['GET', `post:${lastOps[0].id}`]]); lastOpContent = r ? String(JSON.parse(r).content).slice(0, 1500) : null; }
   return {
     code, name: integ?.stockName || s.name, sector: sectorOf(code), date: kstYmd(now),
+    quote: basic && !basic.error ? { krxClose: num(basic.closePrice), krxRate: num(basic.fluctuationsRatio), status: basic.marketStatus, afterHours: basic.overMarketPriceInfo ? { session: basic.overMarketPriceInfo.tradingSessionType, price: num(basic.overMarketPriceInfo.overPrice), rate: num(basic.overMarketPriceInfo.fluctuationsRatio) } : null } : null,
+    priceNote: '정규장(KRX) 종가·등락률은 quote.krxClose·krxRate(전일 대비). 일봉 chart.candles와 flows.close는 대체거래소(넥스트레이드) 시간외까지 합친 통합 종가라 정규장 종가와 다를 수 있고, flows.change는 정규장 기준 전일 대비라 close 차이와 안 맞을 수 있음. 글에는 정규장 기준(quote)과 통합 기준을 섞어 계산하지 말고, 어느 쪽 기준인지 밝힐 것',
     info,  // 전일·시가·고가·저가·거래량·대금·시총·외인소진율·52주 최고/최저·PER·EPS·추정PER·PBR·배당수익률 등
     consensus: c ? { targetPrice: c.priceTargetMean ?? null, opinion: c.recommMean ?? null, at: c.createDate ?? null } : null,
     irSchedule: integ?.irScheduleInfo || null,  // 실적 발표·IR 일정 (있으면)

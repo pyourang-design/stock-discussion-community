@@ -49,6 +49,30 @@ async function weeklyData(now) {
   return { posts, weekly, lastWeekly, note: '국내 시황은 MM/DD 국내 시황, 미국 시황은 MM/DD 미국 시황(미국 거래일 날짜). 이 주의 월~금 거래일 글만 사용' };
 }
 
+
+// 종목 게시판에 운영자 글로 바로 등록 (api/posts.js create asOperator와 같은 형태). 하루 상한으로 폭주 방지
+const PUBLISH_DAILY_MAX = 12;
+async function publishStock(b, code, us, summary, content, chars) {
+  if (content.startsWith('[운영자 종목 체크포인트]')) return { error: "'[운영자 종목 체크포인트]'로 시작하는 글은 올릴 수 없음" };
+  const now = Date.now(), date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  const [n] = await redis([['INCR', `stockpub:${date}`], ['EXPIRE', `stockpub:${date}`, 172800]]);
+  if (Number(n) > PUBLISH_DAILY_MAX) return { error: `오늘 바로 올린 글이 ${PUBLISH_DAILY_MAX}개를 넘어 더 올리지 않음` };
+  const name = us ? usBoardStockName(code) : boardStockName(code);
+  const format = String(b.format ?? '').slice(0, 40), angle = String(b.angle ?? '').slice(0, 80);
+  const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
+  const post = { id, code, nick: '운영자', content, sentiment: 'neutral', ts: now, official: true };
+  await redis([
+    ['SET', `post:${id}`, JSON.stringify(post)],
+    ['LPUSH', `posts:${code}`, id],
+    ['LPUSH', 'author:운영자', id],
+    ['HINCRBY', 'postcount', code, 1],
+    ['HDEL', STOCK_DRAFTS, code],
+    ['LPUSH', STOCK_DRAFT_HIST, JSON.stringify({ date, code, name, format, angle })],
+    ['LTRIM', STOCK_DRAFT_HIST, 0, 59],
+  ]);
+  return { published: true, id, code, name, chars, rawChars: content.length, summary, html: renderRich(content) };
+}
+
 // 종목 초안: 데이터 받기·저장 (응답은 객체, 잘못된 요청은 { error })
 async function stockOp(b, request) {
   const now = Date.now();
@@ -62,6 +86,7 @@ async function stockOp(b, request) {
   const chars = richTextLength(content);
   if (!chars || chars > CONTENT_MAX) return { error: `표·그래프를 뺀 본문은 1~${CONTENT_MAX}자 (지금 ${chars}자)` };
   if (content.length > RAW_MAX) return { error: `표·그래프까지 합친 본문은 ${RAW_MAX}자까지 (지금 ${content.length}자)` };
+  if (b.publish === true) return publishStock(b, code, us, summary, content, chars);  // 바로 올리기 (2026-12-04 사용자 요청: 검토 없이 운영자 글로 등록)
   const [pending, exists] = await redis([['HLEN', STOCK_DRAFTS], ['HEXISTS', STOCK_DRAFTS, code]]);
   if (!Number(exists) && Number(pending) >= STOCK_PENDING_MAX) return { error: `안 올린 종목 초안이 ${STOCK_PENDING_MAX}개 쌓여 있어 저장하지 않음` };
   const name = us ? usBoardStockName(code) : boardStockName(code);
