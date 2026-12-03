@@ -19,8 +19,16 @@ const HTML_CSP = [
   'upgrade-insecure-requests',
 ].join('; ');
 
+// 2026-12-04 DB 읽기 절약: 검색 순위·SEO 수집용 로봇(우리 사이트에 도움 안 됨)과 클라우드 서버에서 오는 수집 접속을 일찍 막음 (구글·네이버·다음·빙·SNS 미리보기는 그대로)
+const BLOCK_UA = /SemrushBot|AhrefsBot|MJ12bot|DotBot|BLEXBot|PetalBot|AspiegelBot|Bytespider|DataForSeoBot|serpstatbot|Barkrowler|ZoominfoBot/i;
+const BLOCK_IP_PREFIX = ['43.130.', '43.140.'];  // 텐센트 클라우드 (2026-12-04 종목 페이지·API를 계속 수집하던 접속)
+
 export async function onRequest({ request, next }) {
   const url = new URL(request.url);
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  if (BLOCK_UA.test(request.headers.get('user-agent') || '') || BLOCK_IP_PREFIX.some(x => ip.startsWith(x))) {
+    return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
   if (ALIASES.has(url.hostname)) {
     url.hostname = CANONICAL;
     url.protocol = 'https:';
