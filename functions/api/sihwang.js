@@ -8,6 +8,12 @@ import { redis, dbReady } from '../../api/_redis.js';
 import { sihwangData } from '../../api/_sihwangData.js';
 import { usData } from '../../api/_usData.js';
 import { renderRich, richTextLength } from '../../api/_rich.js';
+import { stockCandidates, stockDetail, isBoardStock, boardStockName, STOCK_DRAFTS, STOCK_DRAFT_HIST } from '../../api/_stockDraftData.js';
+//   market 'stock'(2026-12-02~): 종목 게시판 운영자 글 초안 (평일 저녁 루틴, 하루 2~5개)
+//      { op:'data', market:'stock' }                후보 종목(시총 순) + 핫이슈 조건 + 최근 초안 기록
+//      { op:'data', market:'stock', code }          한 종목 상세 (시세·지표·일봉·수급·공시·뉴스·최근 운영자 글)
+//      { op:'save', market:'stock', code, summary, content, format, angle }  종목 초안 저장 (Redis stockdrafts, 종목마다 하나) → 관리자 모드 그 종목 게시판 맨 위 초안 카드
+const STOCK_PENDING_MAX = 20;  // 안 올린 종목 초안이 이만큼 쌓이면 더 저장하지 않음
 
 const DRAFT_KEYS = { kr: 'sihwang:draft', us: 'sihwang:draft:us', weekly: 'sihwang:draft:weekly' };  // api/posts.js SIHWANG_DRAFT_KEYS와 같음
 const TITLE_MAX = 100, CONTENT_MAX = 3000, RAW_MAX = 12000;  // api/posts.js checkTitle · SIHWANG_MAX · SIHWANG_RAW_MAX와 같음 (CONTENT_MAX는 표·그래프 블록을 뺀 글자 수)
@@ -43,12 +49,39 @@ async function weeklyData(now) {
   return { posts, weekly, lastWeekly, note: '국내 시황은 MM/DD 국내 시황, 미국 시황은 MM/DD 미국 시황(미국 거래일 날짜). 이 주의 월~금 거래일 글만 사용' };
 }
 
+// 종목 초안: 데이터 받기·저장 (응답은 객체, 잘못된 요청은 { error })
+async function stockOp(b, request) {
+  const now = Date.now();
+  if (b.op === 'data') return b.code ? stockDetail(String(b.code), now) : stockCandidates(now, new URL(request.url).origin);
+  if (b.op !== 'save') return { error: 'unknown op' };
+  const code = String(b.code ?? '');
+  if (!isBoardStock(code)) return { error: '사이트 종목 게시판에 없는 종목코드' };
+  const summary = String(b.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
+  const chars = richTextLength(content);
+  if (!chars || chars > CONTENT_MAX) return { error: `표·그래프를 뺀 본문은 1~${CONTENT_MAX}자 (지금 ${chars}자)` };
+  if (content.length > RAW_MAX) return { error: `표·그래프까지 합친 본문은 ${RAW_MAX}자까지 (지금 ${content.length}자)` };
+  const [pending, exists] = await redis([['HLEN', STOCK_DRAFTS], ['HEXISTS', STOCK_DRAFTS, code]]);
+  if (!Number(exists) && Number(pending) >= STOCK_PENDING_MAX) return { error: `안 올린 종목 초안이 ${STOCK_PENDING_MAX}개 쌓여 있어 저장하지 않음` };
+  const name = boardStockName(code);
+  const format = String(b.format ?? '').slice(0, 40), angle = String(b.angle ?? '').slice(0, 80);
+  const draft = { code, name, summary, content, format, angle, ts: now };
+  const date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  await redis([
+    ['HSET', STOCK_DRAFTS, code, JSON.stringify(draft)],
+    ['LPUSH', STOCK_DRAFT_HIST, JSON.stringify({ date, code, name, format, angle })],
+    ['LTRIM', STOCK_DRAFT_HIST, 0, 59],
+  ]);
+  return { saved: true, code, name, chars, rawChars: content.length, html: renderRich(content) };
+}
+
 export async function onRequestPost({ request, env }) {
   for (const [k, v] of Object.entries(env || {})) if (typeof v === 'string') process.env[k] = v;
   if (!sameKey(request.headers.get('X-Draft-Key') || '', env.SIHWANG_DRAFT_KEY || '')) return json({ error: 'forbidden' }, 403);
   if (!dbReady()) return json({ error: 'DB 연결 없음' }, 503);
   try {
     const b = await request.json().catch(() => ({}));
+    if (b.market === 'stock') return json(await stockOp(b, request));
     const market = b.market === 'us' ? 'us' : b.market === 'weekly' ? 'weekly' : 'kr';
     if (b.op === 'data' && market === 'weekly') return json(await weeklyData(Date.now()));
     if (b.op === 'data') return json(await (market === 'us' ? usData : sihwangData)(Date.now(), new URL(request.url).origin));

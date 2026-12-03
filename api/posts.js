@@ -75,6 +75,7 @@
 import crypto from 'crypto';
 import { COLUMN_ORDER_KEY, COLUMN_SERIES, sortColumns } from './_colorder.js';
 import { renderRich, richTextLength } from './_rich.js';
+import { STOCK_DRAFTS, STOCK_DRAFT_TTL } from './_stockDraftData.js';
 import { pinKey, isPinPost, pinFirst } from './_pin.js';
 import { redis, dbReady } from './_redis.js';
 import { HIDDEN } from './_hidden.js';
@@ -757,6 +758,20 @@ async function handlePost(b, env = {}) {
     return { drafts };
   }
 
+  // 종목 게시판 운영자 글 초안 (루틴이 functions/api/sihwang.js market 'stock'으로 저장): 전체 목록 / discard: 종목코드
+  if (b.action === 'stockDrafts') {
+    await checkAdmin(b.adminKey, b._ip);
+    const [all] = await redis([['HGETALL', STOCK_DRAFTS]]);
+    const drafts = [], stale = [];
+    for (let i = 0; i < (all || []).length; i += 2) {
+      const d = JSON.parse(all[i + 1]);
+      if (all[i] === b.discard || Date.now() - d.ts > STOCK_DRAFT_TTL) stale.push(all[i]);
+      else drafts.push({ ...d, html: renderRich(d.content) });
+    }
+    if (stale.length) await redis([['HDEL', STOCK_DRAFTS, ...stale]]);
+    return { drafts: drafts.sort((a, b2) => b2.ts - a.ts) };
+  }
+
   if (b.action === 'adminImages') {
     await checkAdmin(b.adminKey, b._ip);
     return imageStats(env, b.cleanup === true);
@@ -827,6 +842,7 @@ async function handlePost(b, env = {}) {
       isPinPost(post) ? ['SADD', pinKey(b.code), id] : ['ECHO', ''],  // 운영자 종목 체크포인트 → 상단 고정
       official && b.code === SIHWANG_CODE && SIHWANG_DRAFT_KEYS[b.fromDraft] ? ['DEL', SIHWANG_DRAFT_KEYS[b.fromDraft]] : ['ECHO', ''],  // 초안을 불러와 올렸으면 그 초안은 지움
       isOpBoardPost(post) && imagesIn(content).size ? ['SADD', OP_IMG_POSTS, id] : ['ECHO', ''],
+      isOpBoardPost(post) && b.fromStockDraft === true ? ['HDEL', STOCK_DRAFTS, b.code] : ['ECHO', ''],  // 종목 초안을 불러와 올렸으면 그 초안은 지움
     ]);
     return { post: withHtml({ ...publicPost(post), likes: 0, dislikes: 0, liked: false, disliked: false }) };
   }

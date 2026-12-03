@@ -84,6 +84,8 @@ const ACTIONS = {
   draftPreview: el => { el.closest('.draft-card')?.querySelector('.draft-preview')?.classList.toggle('hidden'); },
   draftLoad: el => loadDraftIntoWriteBox(el.dataset.kind),
   draftDiscard: el => discardSihwangDraft(el.dataset.kind),
+  stockDraftLoad: el => loadStockDraftIntoWriteBox(el.dataset.code),
+  stockDraftDiscard: el => discardStockDraft(el.dataset.code),
   closeColumn: () => closeColumn(),
   goColumnPage: el => goColumnPage(Number(el.dataset.page)),
   toggleAdminForm: () => toggleAdminForm(),
@@ -1193,7 +1195,7 @@ async function renderPosts(keep = false) {
   postAction = null;
   columnOpenId = null;
   columnPage = 1;
-  if (!keep) sihwangDraft = undefined;  // 시황 탭을 새로 열 때마다 초안을 다시 받음
+  if (!keep) sihwangDraft = stockDrafts = undefined;  // 시황 탭·게시판을 새로 열 때마다 초안을 다시 받음
   const column = isColumnTab(), code = boardCodeNow();
   document.getElementById('discussTab').dataset.board = code;
   el.innerHTML = '<p class="empty-msg">불러오는 중...</p>';
@@ -1236,11 +1238,13 @@ const viewsHtml = p => `<span class="post-views" data-id="${escHtml(p.id)}" titl
 function drawPosts() {
   const el = document.getElementById('postList');
   if (isColumnTab()) return drawColumn(el);
+  const draftBox = isAdmin() ? '<div id="stockDraftCard"></div>' : '';  // 관리자: 루틴이 쓴 이 종목 운영자 글 초안
+  if (isAdmin()) queueMicrotask(drawStockDraft);
   if (!currentPosts.length) {
-    el.innerHTML = '<p class="empty-msg">첫 번째 의견을 남겨보세요!</p>';
+    el.innerHTML = draftBox + '<p class="empty-msg">첫 번째 의견을 남겨보세요!</p>';
     return;
   }
-  el.innerHTML = currentPosts.map(p => `
+  el.innerHTML = draftBox + currentPosts.map(p => `
     <div class="post-item${p.pinned ? ' pinned' : ''}">
       ${p.pinned ? '<div class="pin-badge">📌 상단 고정</div>' : ''}
       <div class="post-header">
@@ -1358,7 +1362,8 @@ async function drawSihwangDraft() {
   }
   const el = document.getElementById('draftCard');
   if (!el) return;
-  el.innerHTML = DRAFT_KINDS.map(([kind, label, when]) => {
+  if (stockDrafts === undefined) loadStockDrafts().then(() => { const s = document.getElementById('stockDraftList'); if (s) s.outerHTML = stockDraftListHtml(); });
+  el.innerHTML = stockDraftListHtml() + DRAFT_KINDS.map(([kind, label, when]) => {
     const d = sihwangDraft?.[kind];
     if (!d) return `<div class="draft-card empty"><span class="draft-meta">📝 ${label} 초안 없음 — ${when} 자동으로 만들어집니다</span></div>`;
     const at = new Date(d.ts);
@@ -1369,6 +1374,52 @@ async function drawSihwangDraft() {
       <div class="draft-preview hidden"><div class="post-body col-body rich">${d.html}</div></div>
     </div>`;
   }).join('');
+}
+// ── 종목 게시판 운영자 글 초안 (평일 저녁 루틴, functions/api/sihwang.js market 'stock') ──
+let stockDrafts;              // undefined: 아직 안 받음, 배열: [{ code, name, summary, content, format, angle, ts, html }]
+let stockDraftLoaded = null;  // 글쓰기 칸에 불러온 종목 초안의 종목코드 (등록하면 서버가 그 초안을 지움)
+async function loadStockDrafts(discard) {
+  try { stockDrafts = (await api({}, { action: 'stockDrafts', adminKey, ...(discard ? { discard } : {}) })).drafts; }
+  catch { stockDrafts = stockDrafts || []; }
+}
+const draftTime = ts => { const at = new Date(ts); return `${colDate(ts).slice(5)} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`; };
+// 시황 탭 맨 위: 종목 초안 목록 (누르면 그 종목 게시판으로)
+function stockDraftListHtml() {
+  if (!stockDrafts?.length) return `<div id="stockDraftList" class="draft-card empty"><span class="draft-meta">📈 종목 초안 ${stockDrafts ? '없음' : '확인 중...'} — 평일 19:10쯤 쓸 만한 종목만 자동으로 만들어집니다</span></div>`;
+  return `<div id="stockDraftList" class="draft-card"><span class="draft-meta">📈 종목 초안 ${stockDrafts.length}개 · 누르면 그 종목 게시판에서 불러올 수 있습니다</span>
+    <div class="draft-btns">${stockDrafts.map(d => `<button class="btn-tool" data-act="openStock" data-code="${escHtml(d.code)}">${escHtml(d.name)}</button>`).join('')}</div></div>`;
+}
+// 종목 게시판 맨 위: 이 종목 초안 카드
+async function drawStockDraft() {
+  if (!isAdmin() || !currentStock || isColumnTab()) return;
+  const code = currentStock.code;
+  if (stockDrafts === undefined) await loadStockDrafts();
+  const box = document.getElementById('stockDraftCard');
+  if (!box || currentStock?.code !== code) return;
+  const d = stockDrafts?.find(x => x.code === code);
+  box.innerHTML = d ? `<div class="draft-card">
+      <span class="draft-meta">📝 운영자 글 초안 · ${draftTime(d.ts)} · ${d.content.length.toLocaleString()}자${d.format ? ` · ${escHtml(d.format)}` : ''} · 방문자에게는 안 보임</span>
+      <strong class="draft-title">${escHtml(d.summary || d.name)}</strong>
+      <div class="draft-btns"><button class="btn-tool" data-act="draftPreview">미리보기</button><button class="btn-submit" data-act="stockDraftLoad" data-code="${escHtml(code)}">글쓰기 칸에 불러오기</button><button class="btn-tool" data-act="stockDraftDiscard" data-code="${escHtml(code)}">버리기</button></div>
+      <div class="draft-preview hidden"><div class="post-body col-body rich">${d.html}</div></div>
+    </div>` : '';
+}
+function loadStockDraftIntoWriteBox(code) {
+  const d = stockDrafts?.find(x => x.code === code);
+  if (!d) return;
+  const ta = document.getElementById('postContent');
+  if (ta.value.trim() && !confirm('글쓰기 칸에 쓰던 내용을 초안으로 바꿀까요?')) return;
+  ta.value = d.content;
+  stockDraftLoaded = code;
+  updateCharCount();
+  document.querySelector('.write-box').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  ta.focus();
+}
+async function discardStockDraft(code) {
+  if (!confirm('이 종목 초안을 버릴까요? 되돌릴 수 없습니다.')) return;
+  await loadStockDrafts(code);
+  if (stockDraftLoaded === code) stockDraftLoaded = null;
+  drawStockDraft();
 }
 function loadDraftIntoWriteBox(kind) {
   const d = sihwangDraft?.[kind];
@@ -1780,11 +1831,12 @@ async function submitPost() {
   const code = boardCodeNow();
   try {
     const { post } = await api({}, isAdmin()
-      ? { action: 'create', code, ...(isColumnTab() ? { title } : {}), content, asOperator: true, adminKey, ...(code === 'COLNEWS' && draftLoaded ? { fromDraft: draftLoaded } : {}) }
+      ? { action: 'create', code, ...(isColumnTab() ? { title } : {}), content, asOperator: true, adminKey, ...(code === 'COLNEWS' && draftLoaded ? { fromDraft: draftLoaded } : {}), ...(!isColumnTab() && stockDraftLoaded === code ? { fromStockDraft: true } : {}) }
       : member
       ? { action: 'create', code, content }
       : { action: 'create', code, nick, password, content });
     if (code === 'COLNEWS' && draftLoaded) { if (sihwangDraft) sihwangDraft[draftLoaded] = null; draftLoaded = false; }  // 초안으로 올렸으면 서버가 그 초안을 지움
+    if (stockDraftLoaded === code) { stockDrafts = stockDrafts?.filter(d => d.code !== code); stockDraftLoaded = null; }
     if (currentStock && boardCodeNow() === code) {
       if (isColumnTab() && !opBoard().latest) { currentPosts.push(post); columnPage = Math.ceil(currentPosts.length / COLUMN_PAGE_SIZE); }  // 강의는 먼저 쓴 글부터라 새 글은 마지막 페이지
       else {
