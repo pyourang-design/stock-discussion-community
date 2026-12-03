@@ -81,6 +81,12 @@ async function stockOp(b, request) {
   if (b.op !== 'save') return { error: 'unknown op' };
   const code = String(b.code ?? '');
   if (!(us ? isUsBoardStock(code) : isBoardStock(code))) return { error: '사이트 종목 게시판에 없는 종목코드' };
+  if (b.publishDraft === true) {  // 저장돼 있는 초안을 그대로 올리기
+    const [raw] = await redis([['HGET', STOCK_DRAFTS, code]]);
+    if (!raw) return { error: '그 종목 초안이 없음' };
+    const d = JSON.parse(raw);
+    return publishStock({ format: d.format, angle: d.angle }, code, us, d.summary, d.content, richTextLength(d.content));
+  }
   const summary = String(b.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
   const chars = richTextLength(content);
