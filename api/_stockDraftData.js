@@ -110,3 +110,60 @@ export async function stockDetail(code, now) {
     lastOpContent,  // 가장 최근 운영자 글 전문 (앞 1500자) — 같은 말·같은 구성 반복 금지, 지난 글의 '확인할 점'을 이어서 점검하는 용도
   };
 }
+
+// ── 미국 종목 (market 'usstock'): 사이트 '미국 주식' 탭에 있는 개별 종목(ETF 제외)만 ──
+const US = new Map(STOCKS.filter(s => s.us && !s.etf).map(s => [s.code, s]));
+export const isUsBoardStock = code => US.has(code);
+export const usBoardStockName = code => US.get(code)?.name || code;
+const usYmd = at => String(at || '').slice(0, 10);  // localTradedAt '2026-12-03T16:00:00-05:00' → 미국 현지 거래일
+
+export async function usStockCandidates(now) {
+  const codes = [...US.keys()];
+  const [q, histRaw, pending] = await Promise.all([
+    settle(getJson(`https://polling.finance.naver.com/api/realtime/worldstock/stock/${codes.join(',')}`)),
+    redis([['LRANGE', STOCK_DRAFT_HIST, 0, 59]]).then(([l]) => (l || []).map(x => JSON.parse(x))),
+    redis([['HKEYS', STOCK_DRAFTS]]).then(([l]) => l || []),
+  ]);
+  const rows = (q?.datas || []).map(d => ({ code: d.reutersCode, name: US.get(d.reutersCode)?.name || d.stockName, ticker: d.symbolCode, price: num(d.closePrice), rate: num(d.fluctuationsRatio), value: d.accumulatedTradingValue, status: d.marketStatus, tradedAt: d.localTradedAt, after: d.overMarketPriceInfo ? { price: num(d.overMarketPriceInfo.overPrice), rate: num(d.overMarketPriceInfo.fluctuationsRatio) } : null })).filter(r => US.has(r.code));
+  const ops = await recentOpPosts(rows.map(r => r.code)).catch(() => ({}));
+  const lastDraft = new Map();
+  for (const h of histRaw) if (!lastDraft.has(h.code)) lastDraft.set(h.code, h.date);
+  const list = rows.map(r => ({ ...r, sector: US.get(r.code)?.sectors?.usa ? '미국 주식' : null, lastOpPost: ops[r.code]?.[0]?.date || null, lastDraft: lastDraft.get(r.code) || null }));
+  const tradeDate = usYmd(rows.map(r => r.tradedAt).sort().pop());
+  return {
+    market: 'usstock', tradeDate,  // 미국 현지 최근 거래일 (이 날 장 마감 기준)
+    marketOpen: rows.some(r => r.status === 'OPEN'), generatedAt: new Date(now).toISOString(),
+    gainers: list.filter(r => r.rate > 0).sort((a, b) => b.rate - a.rate).slice(0, 6),
+    losers: list.filter(r => r.rate < 0).sort((a, b) => a.rate - b.rate).slice(0, 6),
+    candidates: list.sort((a, b) => Math.abs(b.rate ?? 0) - Math.abs(a.rate ?? 0)),
+    recentDrafts: histRaw.slice(0, 30), pending,
+  };
+}
+
+export async function usStockDetail(code, now) {
+  const s = US.get(code);
+  if (!s) return { error: '사이트 미국 주식 탭에 없는 종목' };
+  const [basic, integ, chart, news, ops] = await Promise.all([
+    settle(getJson(`https://api.stock.naver.com/stock/${code}/basic`)),
+    settle(getJson(`https://api.stock.naver.com/stock/${code}/integration`)),
+    settle(getJson(`https://api.stock.naver.com/chart/foreign/item/${code}?periodType=dayCandle`)),
+    settle(getJson(`https://api.stock.naver.com/news/stock/${code}?pageSize=20&page=1`)),
+    settle(recentOpPosts([code], 30)),
+  ]);
+  const info = Object.fromEntries((basic?.stockItemTotalInfos || []).map(x => [x.key, x.valueDesc ? `${x.value} (${x.valueDesc})` : x.value]));
+  const c = integ?.consensusInfo;
+  const lastOps = (ops?.[code] || []).slice(0, 3);
+  let lastOpContent = null;
+  if (lastOps[0]) { const [r] = await redis([['GET', `post:${lastOps[0].id}`]]); lastOpContent = r ? String(JSON.parse(r).content).slice(0, 1500) : null; }
+  return {
+    code, name: s.name, ticker: s.ticker, date: kstYmd(now),
+    quote: basic ? { close: num(basic.closePrice), rate: num(basic.fluctuationsRatio), diff: num(basic.compareToPreviousClosePrice), at: basic.localTradedAt, status: basic.marketStatus, afterHours: basic.overMarketPriceInfo ? { price: num(basic.overMarketPriceInfo.overPrice), rate: num(basic.overMarketPriceInfo.fluctuationsRatio) } : null } : basic,
+    info,  // 전일·시가·고가·저가·거래량·대금·시총(달러·원)·업종·52주 최고/최저·PER·EPS·PBR·BPS·배당 등 (달러 기준)
+    consensus: c ? { targetPrice: c.priceTargetMean ?? null, high: c.priceTargetHigh ?? null, low: c.priceTargetLow ?? null, opinion: c.recommMean ?? null, at: c.createDate ?? null } : null,
+    overview: String(integ?.corporateOverview || '').slice(0, 600),  // 회사 소개
+    chart: chart?.priceInfos ? candlesAndTa(chart.priceInfos) : chart,
+    news: Array.isArray(news) ? news.flatMap(g => g.items || []).slice(0, 20).map(n => ({ title: strip(n.title), press: n.officeName, datetime: n.datetime, body: strip(n.body).slice(0, 160) })) : news,
+    recentOpPosts: lastOps.map(({ date, head }) => ({ date, head })),
+    lastOpContent,
+  };
+}

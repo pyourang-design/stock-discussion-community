@@ -8,7 +8,7 @@ import { redis, dbReady } from '../../api/_redis.js';
 import { sihwangData } from '../../api/_sihwangData.js';
 import { usData } from '../../api/_usData.js';
 import { renderRich, richTextLength } from '../../api/_rich.js';
-import { stockCandidates, stockDetail, isBoardStock, boardStockName, STOCK_DRAFTS, STOCK_DRAFT_HIST } from '../../api/_stockDraftData.js';
+import { stockCandidates, stockDetail, usStockCandidates, usStockDetail, isUsBoardStock, usBoardStockName, isBoardStock, boardStockName, STOCK_DRAFTS, STOCK_DRAFT_HIST } from '../../api/_stockDraftData.js';
 //   market 'stock'(2026-12-02~): 종목 게시판 운영자 글 초안 (평일 저녁 루틴, 하루 2~5개)
 //      { op:'data', market:'stock' }                후보 종목(시총 순) + 핫이슈 조건 + 최근 초안 기록
 //      { op:'data', market:'stock', code }          한 종목 상세 (시세·지표·일봉·수급·공시·뉴스·최근 운영자 글)
@@ -52,10 +52,11 @@ async function weeklyData(now) {
 // 종목 초안: 데이터 받기·저장 (응답은 객체, 잘못된 요청은 { error })
 async function stockOp(b, request) {
   const now = Date.now();
-  if (b.op === 'data') return b.code ? stockDetail(String(b.code), now) : stockCandidates(now, new URL(request.url).origin);
+  const us = b.market === 'usstock';  // 미국 종목 (사이트 '미국 주식' 탭의 개별주) — 저장은 같은 초안 보관함을 씀
+  if (b.op === 'data') return us ? (b.code ? usStockDetail(String(b.code), now) : usStockCandidates(now)) : (b.code ? stockDetail(String(b.code), now) : stockCandidates(now, new URL(request.url).origin));
   if (b.op !== 'save') return { error: 'unknown op' };
   const code = String(b.code ?? '');
-  if (!isBoardStock(code)) return { error: '사이트 종목 게시판에 없는 종목코드' };
+  if (!(us ? isUsBoardStock(code) : isBoardStock(code))) return { error: '사이트 종목 게시판에 없는 종목코드' };
   const summary = String(b.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
   const chars = richTextLength(content);
@@ -63,7 +64,7 @@ async function stockOp(b, request) {
   if (content.length > RAW_MAX) return { error: `표·그래프까지 합친 본문은 ${RAW_MAX}자까지 (지금 ${content.length}자)` };
   const [pending, exists] = await redis([['HLEN', STOCK_DRAFTS], ['HEXISTS', STOCK_DRAFTS, code]]);
   if (!Number(exists) && Number(pending) >= STOCK_PENDING_MAX) return { error: `안 올린 종목 초안이 ${STOCK_PENDING_MAX}개 쌓여 있어 저장하지 않음` };
-  const name = boardStockName(code);
+  const name = us ? usBoardStockName(code) : boardStockName(code);
   const format = String(b.format ?? '').slice(0, 40), angle = String(b.angle ?? '').slice(0, 80);
   const draft = { code, name, summary, content, format, angle, ts: now };
   const date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
@@ -81,7 +82,7 @@ export async function onRequestPost({ request, env }) {
   if (!dbReady()) return json({ error: 'DB 연결 없음' }, 503);
   try {
     const b = await request.json().catch(() => ({}));
-    if (b.market === 'stock') return json(await stockOp(b, request));
+    if (b.market === 'stock' || b.market === 'usstock') return json(await stockOp(b, request));
     const market = b.market === 'us' ? 'us' : b.market === 'weekly' ? 'weekly' : 'kr';
     if (b.op === 'data' && market === 'weekly') return json(await weeklyData(Date.now()));
     if (b.op === 'data') return json(await (market === 'us' ? usData : sihwangData)(Date.now(), new URL(request.url).origin));
