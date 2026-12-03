@@ -261,7 +261,7 @@ export default async function handler(req, res) {
         { '@type': 'ListItem', position: 3, name: `${page}페이지`, item: canonical },
       ],
     };
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=3600');
+    res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');  // 2026-12-04 5분→1시간: 검색 로봇이 종목 페이지 수백 개를 돌 때마다 DB를 읽어 Upstash 월 한도를 쓰던 것 줄임 (최신 글은 화면 JS가 따로 받음)
     return res.status(200).send(layout({
       title: `${s.name} 종목 토론방 지난 토론글 ${page}페이지 | 주식 종목 토론 게시판`,
       desc: `${s.name}(${s.us ? s.ticker : s.code}) 종목 토론방의 지난 투자자 토론글 ${page}페이지 — 전체 ${total}건 중 ${from}~${to}번째 글.`,
@@ -326,7 +326,7 @@ export default async function handler(req, res) {
     ],
   };
 
-  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');  // 2026-12-04 5분→1시간: 검색 로봇이 종목 페이지 수백 개를 돌 때마다 DB를 읽어 Upstash 월 한도를 쓰던 것 줄임 (최신 글은 화면 JS가 따로 받음)
   res.status(200).send(layout({ title, desc, canonical, body, jsonld, noindex }));
 }
 
