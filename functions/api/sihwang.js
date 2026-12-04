@@ -66,6 +66,7 @@ async function publishStock(b, code, us, summary, content, chars) {
     ['LPUSH', `posts:${code}`, id],
     ['LPUSH', 'author:운영자', id],
     ['HINCRBY', 'postcount', code, 1],
+    ['DEL', `pgsnap:${code}`],  // 종목 페이지 요약 캐시 비움 (api/_snap.js)
     ['HDEL', STOCK_DRAFTS, code],
     ['LPUSH', STOCK_DRAFT_HIST, JSON.stringify({ date, code, name, format, angle })],
     ['LTRIM', STOCK_DRAFT_HIST, 0, 59],

@@ -6,6 +6,7 @@ import { redis, dbReady } from './_redis.js';
 import { pickPrice } from './_price.js';
 import { needsPosts, publicExtra, indexable } from './_public.js';
 import { pinKey, pinFirst } from './_pin.js';
+import { SNAP_KEY, SNAP_TTL } from './_snap.js';
 
 const SITE = 'https://upjong.com';
 const NAME = '주식 업종 종목 토론방';
@@ -92,8 +93,28 @@ function aiSummaryHtml(p) {
 // page: 1부터, POSTS_SHOWN개씩 (2쪽부터 /stock/{코드}?page=N — 지난 토론글도 검색 로봇이 읽도록)
 // 토론글 목록은 사람이 쓴 글만 (운영자 체크포인트는 첫 쪽 맨 위), AI 운영자 글은 최신 1건을 따로 돌려줌(ai) → '실적 요약' 칸
 const SCAN_POSTS = 1000;
+// 종목·쪽마다 요약을 한 칸(hash)에 저장해 두고 읽음: 평소 1명령, 비었을 때만 아래 postsFresh(7명령쯤)로 새로 만듦 (api/_snap.js)
 async function posts(code, page = 1) {
   if (!dbReady()) return { list: [], total: 0, ai: null };
+  try {
+    const [hit] = await redis([['HGET', SNAP_KEY(code), String(page)]]);
+    if (hit) return JSON.parse(hit);
+  } catch { /* 캐시가 깨졌으면 새로 만듦 */ }
+  const fresh = await postsFresh(code, page);
+  await redis([['HSET', SNAP_KEY(code), String(page), JSON.stringify(fresh)], ['EXPIRE', SNAP_KEY(code), SNAP_TTL]]).catch(() => {});
+  return fresh;
+}
+// 검색 노출 기준(회원 토론글 수 등) 통과 여부도 같은 hash에 보관
+async function indexableCached(code) {
+  try {
+    const [v] = await redis([['HGET', SNAP_KEY(code), 'idx']]);
+    if (v === '1' || v === '0') return v === '1';
+  } catch { /* 새로 계산 */ }
+  const ok = (await indexable([code]).catch(() => new Map())).has(code);
+  await redis([['HSET', SNAP_KEY(code), 'idx', ok ? '1' : '0'], ['EXPIRE', SNAP_KEY(code), SNAP_TTL]]).catch(() => {});
+  return ok;
+}
+async function postsFresh(code, page = 1) {
   const [ids, pins] = await redis([['LRANGE', `posts:${code}`, 0, SCAN_POSTS - 1], ['SMEMBERS', pinKey(code)]]);
   const all = [...new Set([...(pins || []), ...(ids || [])])];
   if (!all.length) return { list: [], total: 0, ai: null };
@@ -176,7 +197,7 @@ export default async function handler(req, res) {
     const x = await publicExtra(code).catch(() => null);
     if (x) s = { market: '', ...x, price: 0, change: 0, sectors: {}, hidden: true };
   }
-  if (s && needsPosts(s.code)) noindex = !dbReady() || !(await indexable([s.code]).catch(() => new Map())).has(s.code);
+  if (s && needsPosts(s.code)) noindex = !dbReady() || !(await indexableCached(s.code));
 
   if (!s) {
     res.setHeader('Cache-Control', 's-maxage=600');

@@ -415,6 +415,7 @@ export async function savePost(p, { mark = true } = {}) {  // mark: 과거 실�
     ['LPUSH', `posts:${p.code}`, id],
     ['LPUSH', `author:${AI_NICK}`, id],
     ['HINCRBY', 'postcount', p.code, 1],
+    ['DEL', `pgsnap:${p.code}`],  // 종목 페이지 요약 캐시 비움 (api/_snap.js)
     mark ? ['HSET', 'ai:posted', p.code, Date.now()] : ['ECHO', 'nomark'],
   ]);
   return id;

@@ -78,6 +78,7 @@ import { renderRich, richTextLength } from './_rich.js';
 import { STOCK_DRAFTS, STOCK_DRAFT_TTL } from './_stockDraftData.js';
 import { pinKey, isPinPost, pinFirst } from './_pin.js';
 import { redis, dbReady } from './_redis.js';
+import { SNAP_KEY } from './_snap.js';
 import { HIDDEN } from './_hidden.js';
 
 const MAX_CONTENT = 1000;
@@ -373,6 +374,7 @@ async function removePost(post, env) {
     ['ZREM', 'reported', post.id],
     ['HDEL', 'postviews', post.id],
     ['HDEL', VOTECNT, post.id],
+    ['DEL', SNAP_KEY(post.code)],
     ['LREM', `posts:${post.code}`, 0, post.id],
     ['LREM', `author:${post.nick}`, 0, post.id],
     ['SREM', pinKey(post.code), post.id],
@@ -683,7 +685,7 @@ async function handlePost(b, env = {}) {
     const post = JSON.parse(raw);
     if (Number(count) >= REPORT_BLIND && !post.blind) {
       post.blind = true;
-      await redis([['SET', `post:${id}`, JSON.stringify(post), 'XX']]);
+      await redis([['SET', `post:${id}`, JSON.stringify(post), 'XX'], ['DEL', SNAP_KEY(post.code)]]);
     }
     return { id, reports: Number(count), blind: Boolean(post.blind) };
   }
@@ -727,7 +729,7 @@ async function handlePost(b, env = {}) {
     if (!raw) throw new BadRequest('게시글이 없습니다');
     const post = JSON.parse(raw);
     delete post.blind;
-    await redis([['SET', `post:${id}`, JSON.stringify(post)], ['DEL', `reports:${id}`, `reportwhy:${id}`], ['ZREM', 'reported', id]]);
+    await redis([['SET', `post:${id}`, JSON.stringify(post)], ['DEL', `reports:${id}`, `reportwhy:${id}`], ['ZREM', 'reported', id], ['DEL', SNAP_KEY(post.code)]]);
     return { id, unblind: true };
   }
 
@@ -855,6 +857,7 @@ async function handlePost(b, env = {}) {
     const post = { id, code: b.code, nick, ...(title ? { title } : {}), content, sentiment, ts: Date.now(), ...(member ? { uid: member.id.toLowerCase() } : {}), ...(official ? { official: true } : {}) };
     await redis([
       ['SET', `post:${id}`, JSON.stringify(post)],
+      ['DEL', SNAP_KEY(b.code)],  // 종목 페이지 요약 캐시 비움 (api/_snap.js)
       member || official ? ['ECHO', 'nopw'] : ['SET', `pw:${id}`, hashPassword(password)],
       ['LPUSH', `posts:${b.code}`, id],
       ['LPUSH', `author:${nick}`, id],
@@ -877,7 +880,7 @@ async function handlePost(b, env = {}) {
     post.content = isColumnCode(post.code) ? checkColumn(post.code, b.content) : opPost ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);
     if (SENTIMENTS.includes(b.sentiment)) post.sentiment = b.sentiment;
     post.editedTs = Date.now();
-    const [saved] = await redis([['SET', `post:${post.id}`, JSON.stringify(post), 'XX']]);
+    const [saved] = await redis([['SET', `post:${post.id}`, JSON.stringify(post), 'XX'], ['DEL', SNAP_KEY(post.code)]]);
     if (saved !== 'OK') throw new BadRequest('게시글이 없습니다');
     await redis([[isPinPost(post) ? 'SADD' : 'SREM', pinKey(post.code), post.id]]);  // 체크포인트 머리말을 넣거나 빼면 고정도 따라감
     if (isColumnCode(post.code)) await redis([['HSET', colMetaKey(post.code), post.id, colMeta(post)]]);
