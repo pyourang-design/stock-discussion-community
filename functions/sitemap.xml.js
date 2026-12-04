@@ -6,7 +6,7 @@ import { redis, dbReady } from '../api/_redis.js';
 import { indexableAll } from '../api/_public.js';
 
 const SITE = 'https://upjong.com';
-const TTL = 600;
+const TTL = 21600;  // 10분→6시간 (2026-12-04 Upstash 한도 대응: 한 번 만들 때 종목마다 LRANGE·SMEMBERS)
 const kstDay = ts => new Date(ts + 9 * 3600e3).toISOString().slice(0, 10);
 
 export async function onRequest(context) {

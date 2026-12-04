@@ -32,7 +32,7 @@ async function recentPosts() {
   const lists = await redis(codes.map(c => ['LRANGE', `posts:${c}`, 0, PER_BOARD - 1]));
   const ids = lists.flat().filter(Boolean);
   if (!ids.length) return [];
-  const raws = await redis(ids.map(id => ['GET', `post:${id}`]));
+  const raws = (await redis([['MGET', ...ids.map(id => `post:${id}`)]]))[0] || [];  // 2026-12-04 Upstash 한도 대응: 글마다 GET 하던 것(최대 수천 명령)을 MGET 한 번으로
   return raws.filter(Boolean).map(r => JSON.parse(r)).filter(p => !p.blind && !p.ai)  // AI 운영자 자동 글은 RSS에 넣지 않음 (2026-11-02)
     .sort((a, b) => b.ts - a.ts).slice(0, MAX_POSTS);
 }
@@ -104,6 +104,6 @@ ${items.map(it => `  <item>
 </rss>
 `;
   res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
-  res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400');  // 10분→6시간 (한 번 만들 때 게시판마다 LRANGE 수백 명령)
   res.status(200).send(body);
 }

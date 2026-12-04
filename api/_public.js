@@ -78,8 +78,8 @@ export async function indexableAll() {
   const pubSet = new Set(pub || []);
   // 체크포인트가 있는 종목 (pins:{코드} 키) — 글 수가 적어도 대상
   const pinned = new Set();
-  let cur = '0';
-  do {
+  let cur = PIN_COUNTS ? '0' : '';  // PIN_COUNTS가 false면 pinned를 쓰지 않으므로 키 전체 SCAN을 건너뜀 (2026-12-04 Upstash 한도 대응)
+  if (cur) do {
     const [[next, keys]] = await redis([['SCAN', cur, 'MATCH', 'pins:*', 'COUNT', 1000]]);
     cur = String(next);
     for (const k of keys || []) pinned.add(k.slice(5));
