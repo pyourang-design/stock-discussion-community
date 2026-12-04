@@ -15,6 +15,8 @@ const strip = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"
 const settle = p => p.then(v => v, e => ({ error: String(e.message || e) }));
 
 export const STOCK_DRAFTS = 'stockdrafts';       // hash 종목코드 → 초안 JSON { code, name, summary, content, format, angle, ts } (api/posts.js stockDrafts·create도 씀)
+export const STOCK_COOLDOWN_DAYS = 30;  // 국장 종목은 한 번 쓰면 30일간 다시 쓰지 않음 (2026-12-04 사용자 요청)
+export const stockCoolKey = code => `stockcool:${code}`;
 export const STOCK_DRAFT_HIST = 'stockdraft:hist'; // 최근 초안 기록 (JSON 목록, 60개) — 같은 종목·같은 형식이 겹치지 않게
 export const STOCK_DRAFT_TTL = 4 * 86400e3;       // 4일 지난 초안은 목록에서 지움
 const BOARD = new Map(STOCKS.filter(s => /^[0-9][0-9A-Z]{5}$/.test(s.code)).map(s => [s.code, s]));  // 사이트 업종 탭 국내 종목 (게시판으로 들어갈 수 있는 종목)
@@ -65,12 +67,22 @@ export async function stockCandidates(now, origin) {
   const ops = await recentOpPosts(list.map(s => s.code)).catch(() => ({}));
   const lastDraft = new Map();
   for (const h of histRaw) if (!lastDraft.has(h.code)) lastDraft.set(h.code, h.date);
+  // 30일 쉬기: 글 올린 기록 키·초안 기록·게시판 운영자 글 중 하나라도 30일 안이면 후보에서 뺀다
+  const allCodes = [...new Set([...list.map(s => s.code), ...[upK, upQ, dnK, dnQ].flatMap(a => Array.isArray(a) ? a.map(s => s.code) : [])])];
+  const [coolVals] = allCodes.length ? await redis([['MGET', ...allCodes.map(stockCoolKey)]]) : [[]];
+  const cooling = new Set(allCodes.filter((c, i) => coolVals?.[i]));
+  const cutoff = kstYmd(now - STOCK_COOLDOWN_DAYS * 86400000);
+  for (const [c, d] of lastDraft) if (d >= cutoff) cooling.add(c);
+  for (const [c, l] of Object.entries(ops)) if (l[0]?.date >= cutoff) cooling.add(c);
+  const free = s => !cooling.has(s.code);
+  const arr = a => (Array.isArray(a) ? a : []).filter(free);
   return {
+    cooldownDays: STOCK_COOLDOWN_DAYS, cooldownExcluded: [...cooling],  // 최근 30일 안에 쓴 종목 (아래 후보에서 이미 뺌)
     tradingDay: isTradingDay(now), date, generatedAt: new Date(now).toISOString(),
     hotAsOf: hot?.asOf?.date || null,  // 핫이슈 장 마감 계산 기준일 (오늘이 아니면 hot은 지난 거래일 기준)
-    gainers: top(upK, upQ, 1),  // 오늘 상승률 큰 종목(사이트 종목 게시판에 있는 것만, 최대 8) — 이 중 1~2개는 매일 '왜 올랐나·어떻게 대응' 글
-    losers: top(dnK, dnQ, -1),  // 오늘 하락률 큰 종목 — 이 중 1~2개는 매일 '왜 빠졌나·어떻게 대응' 글
-    candidates: list.map(s => ({
+    gainers: top(arr(upK), arr(upQ), 1),  // 오늘 상승률 큰 종목(사이트 종목 게시판에 있는 것만, 최대 8) — 이 중 1~2개는 매일 '왜 올랐나·어떻게 대응' 글
+    losers: top(arr(dnK), arr(dnQ), -1),  // 오늘 하락률 큰 종목 — 이 중 1~2개는 매일 '왜 빠졌나·어떻게 대응' 글
+    candidates: list.filter(free).map(s => ({
       ...s, sector: sectorOf(s.code),
       hot: hits.get(s.code) || [],                     // 오늘 걸린 핫이슈 조건 (예: '+5.2%', '거래량 3.1배', '외국인 5일 연속 순매수')
       lastOpPost: ops[s.code]?.[0]?.date || null,      // 이 게시판에 마지막으로 올린 운영자 글 날짜

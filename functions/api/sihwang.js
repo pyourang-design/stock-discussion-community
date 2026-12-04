@@ -8,7 +8,7 @@ import { redis, dbReady } from '../../api/_redis.js';
 import { sihwangData } from '../../api/_sihwangData.js';
 import { usData } from '../../api/_usData.js';
 import { renderRich, richTextLength } from '../../api/_rich.js';
-import { stockCandidates, stockDetail, usStockCandidates, usStockDetail, isUsBoardStock, usBoardStockName, isBoardStock, boardStockName, STOCK_DRAFTS, STOCK_DRAFT_HIST } from '../../api/_stockDraftData.js';
+import { stockCandidates, stockDetail, usStockCandidates, usStockDetail, isUsBoardStock, usBoardStockName, isBoardStock, boardStockName, STOCK_DRAFTS, STOCK_DRAFT_HIST, STOCK_COOLDOWN_DAYS, stockCoolKey } from '../../api/_stockDraftData.js';
 //   market 'stock'(2026-12-02~): 종목 게시판 운영자 글 초안 (평일 저녁 루틴, 하루 2~5개)
 //      { op:'data', market:'stock' }                후보 종목(시총 순) + 핫이슈 조건 + 최근 초안 기록
 //      { op:'data', market:'stock', code }          한 종목 상세 (시세·지표·일봉·수급·공시·뉴스·최근 운영자 글)
@@ -55,6 +55,10 @@ const PUBLISH_DAILY_MAX = 12;
 async function publishStock(b, code, us, summary, content, chars) {
   if (content.startsWith('[운영자 종목 체크포인트]')) return { error: "'[운영자 종목 체크포인트]'로 시작하는 글은 올릴 수 없음" };
   const now = Date.now(), date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  if (!us) {  // 국장 종목은 한 번 올리면 30일간 다시 올리지 않음 (2026-12-04 사용자 요청)
+    const [cool] = await redis([['GET', stockCoolKey(code)]]);
+    if (cool) return { error: `이 종목은 ${cool}에 이미 올려서 ${STOCK_COOLDOWN_DAYS}일 안에는 다시 올리지 않음` };
+  }
   const [n] = await redis([['INCR', `stockpub:${date}`], ['EXPIRE', `stockpub:${date}`, 172800]]);
   if (Number(n) > PUBLISH_DAILY_MAX) return { error: `오늘 바로 올린 글이 ${PUBLISH_DAILY_MAX}개를 넘어 더 올리지 않음` };
   const name = us ? usBoardStockName(code) : boardStockName(code);
@@ -70,6 +74,7 @@ async function publishStock(b, code, us, summary, content, chars) {
     ['HDEL', STOCK_DRAFTS, code],
     ['LPUSH', STOCK_DRAFT_HIST, JSON.stringify({ date, code, name, format, angle })],
     ['LTRIM', STOCK_DRAFT_HIST, 0, 59],
+    ...(us ? [] : [['SET', stockCoolKey(code), date, 'EX', STOCK_COOLDOWN_DAYS * 86400]]),
   ]);
   return { published: true, id, code, name, chars, rawChars: content.length, summary, html: renderRich(content) };
 }
