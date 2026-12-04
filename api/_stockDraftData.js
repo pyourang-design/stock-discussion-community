@@ -93,31 +93,41 @@ export async function stockCandidates(now, origin) {
   };
 }
 
+// KRX 정규장 일봉(다음 금융 days API) — 네이버 시세는 대체거래소(넥스트레이드) 시간외가 섞여 정규장 종가와 어긋남. 최근 60거래일, 네이버 dayCandle 모양으로 변환
+async function krxDaily(code) {
+  const H = { 'User-Agent': HEADERS['User-Agent'], Referer: `https://finance.daum.net/quotes/A${code}`, Accept: 'application/json' };
+  const get = async page => { const r = await fetch(`https://finance.daum.net/api/quote/A${code}/days?symbolCode=A${code}&terms=days&adjusted=true&pagePerCount=30&page=${page}`, { headers: H }); if (!r.ok) throw new Error(`HTTP ${r.status} daum days`); return (await r.json()).data || []; };
+  const rows = [...await get(1), ...await get(2)].filter(d => Number.isFinite(d.tradePrice));
+  return rows.reverse().map(d => ({ localDate: String(d.date).slice(0, 10).replace(/-/g, ''), openPrice: d.openingPrice, highPrice: d.highPrice, lowPrice: d.lowPrice, closePrice: d.tradePrice, accumulatedTradingVolume: d.accumulatedTradingVolume ?? d.accTradeVolume, rate: Math.round(d.changeRate * 10000) / 100 }));
+}
+
 export async function stockDetail(code, now) {
   const s = BOARD.get(code);
   if (!s) return { error: '사이트 종목 게시판에 없는 종목' };
-  const [integ, basic, chart, disc, news, ops] = await Promise.all([
+  const [integ, basic, chart, disc, news, ops, krx] = await Promise.all([
     settle(getJson(`https://m.stock.naver.com/api/stock/${code}/integration`)),
     settle(getJson(`https://m.stock.naver.com/api/stock/${code}/basic`)),
     settle(getJson(`https://api.stock.naver.com/chart/domestic/item/${code}?periodType=dayCandle`)),
     settle(getJson(`https://m.stock.naver.com/api/stock/${code}/disclosure?pageSize=15&page=1`)),
     settle(getJson(`https://m.stock.naver.com/api/news/stock/${code}?pageSize=20&page=1`)),
     settle(recentOpPosts([code], 30)),
+    settle(krxDaily(code)),
   ]);
   const info = Object.fromEntries((integ?.totalInfos || []).map(x => [x.key, x.valueDesc ? `${x.value} (${x.valueDesc})` : x.value]));
   const c = integ?.consensusInfo;
   const lastOps = (ops?.[code] || []).slice(0, 3);
   let lastOpContent = null;
   if (lastOps[0]) { const [r] = await redis([['GET', `post:${lastOps[0].id}`]]); lastOpContent = r ? String(JSON.parse(r).content).slice(0, 1500) : null; }
+  const krxOk = Array.isArray(krx) && krx.length >= 2 && krx.at(-1).localDate === kstYmd(now).replace(/-/g, '');  // 오늘 정규장 일봉이 있을 때만 정규장 값으로 교체
   return {
     code, name: integ?.stockName || s.name, sector: sectorOf(code), date: kstYmd(now),
-    quote: basic && !basic.error ? { krxClose: num(basic.closePrice), krxRate: num(basic.fluctuationsRatio), status: basic.marketStatus, afterHours: basic.overMarketPriceInfo ? { session: basic.overMarketPriceInfo.tradingSessionType, price: num(basic.overMarketPriceInfo.overPrice), rate: num(basic.overMarketPriceInfo.fluctuationsRatio) } : null } : null,
-    priceNote: '정규장(KRX) 종가·등락률은 quote.krxClose·krxRate(전일 대비). 일봉 chart.candles와 flows.close는 대체거래소(넥스트레이드) 시간외까지 합친 통합 종가라 정규장 종가와 다를 수 있고, flows.change는 정규장 기준 전일 대비라 close 차이와 안 맞을 수 있음. 글에는 정규장 기준(quote)과 통합 기준을 섞어 계산하지 말고, 어느 쪽 기준인지 밝힐 것',
+    quote: basic && !basic.error ? { krxClose: krxOk ? krx.at(-1).closePrice : num(basic.closePrice), krxRate: krxOk ? krx.at(-1).rate : num(basic.fluctuationsRatio), krxSource: krxOk ? 'daum(KRX 정규장 일봉)' : 'naver(시간외 섞였을 수 있음)', status: basic.marketStatus, afterHours: basic.overMarketPriceInfo ? { session: basic.overMarketPriceInfo.tradingSessionType, price: num(basic.overMarketPriceInfo.overPrice), rate: num(basic.overMarketPriceInfo.fluctuationsRatio) } : null } : null,
+    priceNote: (krxOk ? '정규장(KRX) 종가·등락률·일봉(chart.candles·ta, 최근 60거래일 기준)은 모두 KRX 정규장 값(다음 금융). ' : '오늘 KRX 정규장 일봉을 못 받아 quote·chart가 시간외 섞인 네이버 값일 수 있음. ') + '정규장(KRX) 종가·등락률은 quote.krxClose·krxRate(전일 대비). flows.close는 대체거래소(넥스트레이드) 시간외까지 합친 통합 종가라 정규장 종가와 다를 수 있고, flows.change는 정규장 기준 전일 대비라 close 차이와 안 맞을 수 있음. 글에는 정규장 기준(quote)과 통합 기준을 섞어 계산하지 말고, 어느 쪽 기준인지 밝힐 것',
     info,  // 전일·시가·고가·저가·거래량·대금·시총·외인소진율·52주 최고/최저·PER·EPS·추정PER·PBR·배당수익률 등
     consensus: c ? { targetPrice: c.priceTargetMean ?? null, opinion: c.recommMean ?? null, at: c.createDate ?? null } : null,
     irSchedule: integ?.irScheduleInfo || null,  // 실적 발표·IR 일정 (있으면)
     flows: (integ?.dealTrendInfos || []).slice(0, 10).map(t => ({ date: t.bizdate, close: t.closePrice, change: `${t.compareToPreviousPrice?.name === 'FALLING' ? '-' : ''}${String(t.compareToPreviousClosePrice || '').replace(/^-/, '')}`, foreign: t.foreignerPureBuyQuant, organ: t.organPureBuyQuant, individual: t.individualPureBuyQuant, foreignHold: t.foreignerHoldRatio })),  // 투자자별 순매수 수량(주)
-    chart: chart?.priceInfos ? candlesAndTa(chart.priceInfos) : chart,  // candles: 최근 40거래일(date, open, high, low, close, volume), ta: 이동평균·RSI·고점/저점·거래량 비율·교차
+    chart: krxOk ? candlesAndTa(krx) : chart?.priceInfos ? candlesAndTa(chart.priceInfos) : chart,  // candles: 최근 40거래일(date, open, high, low, close, volume), ta: 이동평균·RSI·고점/저점·거래량 비율·교차
     disclosures: Array.isArray(disc) ? disc.map(d => ({ title: strip(d.title), datetime: d.datetime, source: d.author })) : disc,
     news: Array.isArray(news) ? news.flatMap(g => g.items || []).slice(0, 20).map(n => ({ title: strip(n.title), press: n.officeName, datetime: n.datetime, body: strip(n.body).slice(0, 160) })) : news,
     research: (integ?.researches || []).slice(0, 5).map(r => ({ title: strip(r.tit), broker: r.bnm, date: r.wdt })),
