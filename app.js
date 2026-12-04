@@ -126,7 +126,12 @@ document.addEventListener('error', e => {
 
 // 사이트 조회수 (같은 브라우저 30분에 1회 집계) — 화면 표시는 2026-10-19 삭제, 관리자 통계용 집계만
 async function countVisit() {
-  try { await api({}, { action: 'visit', ref: document.referrer.slice(0, 300) }); } catch {}
+  try {
+    const last = Number(localStorage.getItem('vlast')) || 0;  // 서버가 30분에 1회만 세므로 브라우저도 25분 안에는 보내지 않음 (visit.js와 같은 키)
+    if (Date.now() - last < 25 * 60e3) return;
+    localStorage.setItem('vlast', String(Date.now()));
+    await api({}, { action: 'visit', ref: document.referrer.slice(0, 300) });
+  } catch {}
 }
 
 // 주소로 바로 열기: /?stock=005930 → 그 종목이 속한 업종 탭 + 토론 창, /?sector=bio → 업종 탭 (종목 페이지에서 넘어올 때)

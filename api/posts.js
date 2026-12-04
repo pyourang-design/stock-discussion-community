@@ -372,6 +372,7 @@ async function removePost(post, env) {
     ['DEL', `pw:${post.id}`, `likes:${post.id}`, `dislikes:${post.id}`, `pwfail:${post.id}`, `reports:${post.id}`, `reportwhy:${post.id}`],
     ['ZREM', 'reported', post.id],
     ['HDEL', 'postviews', post.id],
+    ['HDEL', VOTECNT, post.id],
     ['LREM', `posts:${post.code}`, 0, post.id],
     ['LREM', `author:${post.nick}`, 0, post.id],
     ['SREM', pinKey(post.code), post.id],
@@ -495,6 +496,7 @@ async function login(b) {
 }
 
 // 공감·비공감 수 + 내가 누른 것 조회 명령 (4개)
+const VOTECNT = 'votecnt';  // 글 id → '공감:비공감' 수 캐시 (hash, 공감·비공감·삭제 때 지우고 읽을 때 다시 채움)
 const voteCmds = (id, cid) => [
   ['SCARD', `likes:${id}`], ['SCARD', `dislikes:${id}`],
   cid ? ['SISMEMBER', `likes:${id}`, cid] : ['ECHO', '0'],
@@ -507,17 +509,34 @@ const voteFields = ([likes, dislikes, liked, disliked]) => ({
 // id 목록 → 게시글 + 공감·비공감 수 + 내가 누른 것 + 조회수
 async function loadPosts(ids, cid) {
   if (!ids.length) return [];
-  const cmds = [];
-  ids.forEach(id => cmds.push(['GET', `post:${id}`], ...voteCmds(id, cid), ['HGET', 'postviews', id]));
-  const res = await redis(cmds);
+  // 2026-12-04 Upstash 월 한도 대응: 글마다 6개씩 읽던 것(글 50개 = 300명령)을 몇 개로 줄임
+  //   글 본문 MGET 1 + 조회수 HMGET 1 + 공감·비공감 수 캐시(votecnt, 없으면 SCARD로 채움) HMGET 1 + 내가 누른 것은 공감이 있는 글만 SISMEMBER
+  const [raws, views, vc] = await redis([['MGET', ...ids.map(id => `post:${id}`)], ['HMGET', 'postviews', ...ids], ['HMGET', VOTECNT, ...ids]]);
+  const counts = new Map(), miss = [];
+  ids.forEach((id, i) => {
+    const v = vc?.[i];
+    if (typeof v === 'string' && /^d+:d+$/.test(v)) counts.set(id, v.split(':').map(Number));
+    else if (raws?.[i]) miss.push(id);
+  });
+  if (miss.length) {
+    const r = await redis(miss.flatMap(id => [['SCARD', `likes:${id}`], ['SCARD', `dislikes:${id}`]]));
+    miss.forEach((id, j) => counts.set(id, [Number(r[2 * j]) || 0, Number(r[2 * j + 1]) || 0]));
+    await redis([['HSET', VOTECNT, ...miss.flatMap(id => [id, counts.get(id).join(':')])]]);
+  }
+  const mine = new Map();
+  const voted = cid ? ids.filter((id, i) => raws?.[i] && (counts.get(id) || [0, 0]).some(n => n > 0)) : [];
+  if (voted.length) {
+    const r = await redis(voted.flatMap(id => [['SISMEMBER', `likes:${id}`, cid], ['SISMEMBER', `dislikes:${id}`, cid]]));
+    voted.forEach((id, j) => mine.set(id, [Number(r[2 * j]) === 1, Number(r[2 * j + 1]) === 1]));
+  }
   const posts = [];
   ids.forEach((id, i) => {
-    const r = res.slice(i * 6, i * 6 + 6);
-    if (!r[0]) return;
-    const p = publicPost(JSON.parse(r[0]));
+    if (!raws?.[i]) return;
+    const p = publicPost(JSON.parse(raws[i]));
     if (p.blind) p.content = BLIND_TEXT;
-    Object.assign(p, voteFields(r.slice(1, 5)));
-    p.views = Number(r[5]) || 0;
+    const [likes, dislikes] = counts.get(id) || [0, 0], [liked, disliked] = mine.get(id) || [false, false];
+    Object.assign(p, { likes, dislikes, liked, disliked });
+    p.views = Number(views?.[i]) || 0;
     posts.push(isColumnCode(p.code) ? p : withHtml(p));  // 종목 게시판 운영자 글의 사진·표·그래프 (칼럼은 목록에 본문을 안 보내므로 그대로)
   });
   return posts;
@@ -639,8 +658,10 @@ async function handlePost(b, env = {}) {
     // 칼럼은 글을 열 때 글마다 셈 (목록엔 제목만 보이므로), 그 외 게시판은 게시판 단위
     const viewKey = isColumnCode(b.code) ? `pvb:${b.code}:${b.cid}:${ids[0]}` : `pvb:${b.code}:${b.cid}`;
     if (isColumnCode(b.code)) ids.length = 1;
-    const [ok] = await redis([['SET', viewKey, '1', 'NX', 'EX', BOARD_VIEW_GAP]]);
-    const res = await redis(ids.map(id => ok === 'OK' ? ['HINCRBY', 'postviews', id, 1] : ['HGET', 'postviews', id]));
+    // 2026-12-04 Upstash 월 한도 대응: 검색 로봇은 조회수를 올리지 않고 읽기만(글마다 HINCRBY 하던 것), 이미 센 브라우저도 글마다 HGET 대신 HMGET 한 번
+    const bot = BOT_UA.test(b._ua || '');
+    const [ok] = bot ? [null] : await redis([['SET', viewKey, '1', 'NX', 'EX', BOARD_VIEW_GAP]]);
+    const res = ok === 'OK' ? await redis(ids.map(id => ['HINCRBY', 'postviews', id, 1])) : (await redis([['HMGET', 'postviews', ...ids]]))[0];
     // 날짜별 글 조회수 (관리자 화면 정보 '오늘 조회수'·최근 14일, 2026-10-15부터)
     if (ok === 'OK') await redis([['INCRBY', `pv:${kstDay()}`, ids.length], ['EXPIRE', `pv:${kstDay()}`, 400 * 86400]]);
     return { views: Object.fromEntries(ids.map((id, i) => [id, Number(res[i]) || 0])) };
@@ -924,7 +945,7 @@ async function handlePost(b, env = {}) {
     const other = type === 'up' ? `dislikes:${id}` : `likes:${id}`;
     const [exists, on] = await redis([['EXISTS', `post:${id}`], ['SISMEMBER', key, b.cid]]);
     if (!exists) throw new BadRequest('게시글이 없습니다');
-    await redis(Number(on) === 1 ? [['SREM', key, b.cid]] : [['SADD', key, b.cid], ['SREM', other, b.cid]]);
+    await redis(Number(on) === 1 ? [['SREM', key, b.cid], ['HDEL', VOTECNT, id]] : [['SADD', key, b.cid], ['SREM', other, b.cid], ['HDEL', VOTECNT, id]]);
     return { id, ...voteFields(await redis(voteCmds(id, b.cid))) };
   }
 
