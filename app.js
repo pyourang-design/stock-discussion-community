@@ -1267,7 +1267,6 @@ function drawPosts() {
   const editing = postAction?.id === p.id && postAction.mode === 'edit';
   el.innerHTML = draftBox + `
     <div class="col-article">
-      <div class="col-topbar"><button class="btn-tool col-back" data-act="closeColumn">← 목록</button><button class="modal-close" data-act="closeColumn" aria-label="글 닫기"><span class="x" aria-hidden="true">✕</span>닫기</button></div>
       <div class="post-item${p.pinned ? ' pinned' : ''}">
         ${p.pinned ? '<div class="pin-badge">📌 상단 고정</div>' : ''}
         <div class="post-header">
@@ -1278,6 +1277,7 @@ function drawPosts() {
           ${p.member && !isMyPost(p) ? `<button class="btn-follow ${myFollowing.has(p.nick) ? 'following' : ''}" data-nick="${escHtml(p.nick)}" data-act="openAuthor">${myFollowing.has(p.nick) ? '팔로잉' : '팔로우'}</button>` : ''}
         </div>
         ${editing ? editFormHtml(p) : p.blind ? `<div class="post-body post-blind">🚫 ${escHtml(p.content)}</div>` : postBodyHtml(p, true)}
+        ${editing ? '' : '<div class="col-closebar"><button class="modal-close" data-act="closeColumn" aria-label="글 닫기"><span class="x" aria-hidden="true">✕</span>닫기</button></div>'}
         <div class="post-tools">
           ${p.editedTs ? `<span class="post-edited">수정됨 · ${timeAgo(p.editedTs)}</span>` : ''}
           ${canManage(p) ? `<button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="edit">수정</button>
