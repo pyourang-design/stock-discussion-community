@@ -1250,6 +1250,7 @@ function drawPosts() {
   if (isAdmin()) queueMicrotask(drawStockDraft);
   // 시황과 같은 게시판 형식: 목록은 제목(첫 줄)·작성자·날짜·조회수, 누르면 본문
   const p = columnOpenId && currentPosts.find(x => x.id === columnOpenId);
+  document.querySelector('.write-box').classList.toggle('hidden', Boolean(p));  // 글을 보는 중엔 글쓰기 숨김 (시황과 같음)
   if (!p) {
     columnOpenId = null;
     if (!currentPosts.length) { el.innerHTML = draftBox + '<p class="empty-msg">첫 번째 의견을 남겨보세요!</p>'; return; }
@@ -1257,7 +1258,7 @@ function drawPosts() {
     columnPage = Math.min(Math.max(1, columnPage), pages);
     const shown = currentPosts.slice((columnPage - 1) * COLUMN_PAGE_SIZE, columnPage * COLUMN_PAGE_SIZE);
     el.innerHTML = draftBox + `<div class="col-list">${shown.map(x => `
-      <button class="col-row${x.pinned ? ' pinned' : ''}" data-id="${escHtml(x.id)}" data-act="openColumn">
+      <button class="col-row disc${x.pinned ? ' pinned' : ''}" data-id="${escHtml(x.id)}" data-act="openColumn">
         <span class="col-title">${x.pinned ? '📌 ' : ''}${escHtml(discussTitle(x))}</span>
         <span class="col-meta">${escHtml(x.nick)} · ${timeAgo(x.ts)} · ${EYE_ICON}${(x.views || 0).toLocaleString()}${x.likes ? ` · 👍${x.likes}` : ''}</span>
       </button>`).join('')}</div>${pagerHtml(columnPage, pages, 'goColumnPage')}`;
@@ -1266,7 +1267,7 @@ function drawPosts() {
   const editing = postAction?.id === p.id && postAction.mode === 'edit';
   el.innerHTML = draftBox + `
     <div class="col-article">
-      <button class="btn-tool col-back" data-act="closeColumn">← 목록</button>
+      <div class="col-topbar"><button class="btn-tool col-back" data-act="closeColumn">← 목록</button><button class="modal-close" data-act="closeColumn" aria-label="글 닫기"><span class="x" aria-hidden="true">✕</span>닫기</button></div>
       <div class="post-item${p.pinned ? ' pinned' : ''}">
         ${p.pinned ? '<div class="pin-badge">📌 상단 고정</div>' : ''}
         <div class="post-header">
@@ -1290,7 +1291,7 @@ function drawPosts() {
     </div>`;
 }
 // 토론글 목록 제목: 제목이 없으니 본문 첫 줄 (가려진 글은 안내)
-const discussTitle = p => p.blind ? '신고로 가려진 글입니다' : (stripColumnImgs(String(p.content || '')).split(/\r?\n/).map(l => l.trim()).find(Boolean) || '(내용 없음)').slice(0, 60);
+const discussTitle = p => p.blind ? '신고로 가려진 글입니다' : p.title || p.headline || (stripColumnImgs(String(p.content || '')).split(/\r?\n/).map(l => l.trim()).find(Boolean) || '(내용 없음)').slice(0, 60);
 
 // ── 운영자 칼럼: 목록은 제목만, 누르면 본문 ──
 function drawColumn(el) {
@@ -1857,10 +1858,10 @@ async function submitPost() {
   const code = boardCodeNow();
   try {
     const { post } = await api({}, isAdmin()
-      ? { action: 'create', code, ...(isColumnTab() ? { title } : {}), content, asOperator: true, adminKey, ...(code === 'COLNEWS' && draftLoaded ? { fromDraft: draftLoaded } : {}), ...(!isColumnTab() && stockDraftLoaded === code ? { fromStockDraft: true } : {}) }
+      ? { action: 'create', code, ...(isColumnTab() || title ? { title } : {}), content, asOperator: true, adminKey, ...(code === 'COLNEWS' && draftLoaded ? { fromDraft: draftLoaded } : {}), ...(!isColumnTab() && stockDraftLoaded === code ? { fromStockDraft: true } : {}) }
       : member
-      ? { action: 'create', code, content }
-      : { action: 'create', code, nick, password, content });
+      ? { action: 'create', code, content, ...(title ? { title } : {}) }
+      : { action: 'create', code, nick, password, content, ...(title ? { title } : {}) });
     if (code === 'COLNEWS' && draftLoaded) { if (sihwangDraft) sihwangDraft[draftLoaded] = null; draftLoaded = false; }  // 초안으로 올렸으면 서버가 그 초안을 지움
     if (stockDraftLoaded === code) { stockDrafts = stockDrafts?.filter(d => d.code !== code); stockDraftLoaded = null; }
     if (currentStock && boardCodeNow() === code) {
@@ -2062,14 +2063,14 @@ function refreshAdminUi() {
 // 글쓰기 상자: 관리자 모드는 '운영자'로, 회원은 닉네임·비밀번호 입력 없이, 비회원은 닉네임·비밀번호 입력
 function renderWriteBox() {
   const column = isColumnTab();
-  document.querySelector('.write-box').classList.toggle('hidden', column && (!isAdmin() || Boolean(columnOpenId)));  // 칼럼은 관리자 모드에서만 쓰기
+  document.querySelector('.write-box').classList.toggle('hidden', Boolean(columnOpenId) || (column && !isAdmin()));  // 칼럼은 관리자 모드에서만 쓰기, 글을 보는 중엔 숨김
   const ta = document.getElementById('postContent');
   ta.maxLength = postRawMax();
   ta.placeholder = column ? `${opBoard().unit} 본문을 작성하세요 (최대 ${opBoard().max.toLocaleString()}자${opBoard().rawMax ? ', 표·그래프 제외' : ''})`
     : opWrite() ? `운영자 글 (최대 ${OP_POST.max.toLocaleString()}자, 표·그래프 제외 · 사진 넣기 가능)` : '의견을 남겨보세요...';
-  ta.rows = column ? 8 : opWrite() ? 6 : 3;
-  document.getElementById('postTitle').classList.toggle('hidden', !column);
-  if (column) document.getElementById('postTitle').placeholder = `${opBoard().unit} 제목 (최대 100자)`;
+  ta.rows = column ? 8 : 6;
+  document.getElementById('postTitle').classList.remove('hidden');  // 시황처럼 제목 칸 (토론글은 선택)
+  document.getElementById('postTitle').placeholder = column ? `${opBoard().unit} 제목 (최대 100자)` : '제목 (선택, 최대 100자)';
   document.getElementById('btnColImg').classList.toggle('hidden', !isAdmin());  // 칼럼·종목 게시판 모두 운영자만
   updateCharCount();
   const asMember = Boolean(member) || isAdmin();

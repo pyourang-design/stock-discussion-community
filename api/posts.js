@@ -845,7 +845,7 @@ async function handlePost(b, env = {}) {
     if (!isCode(b.code)) throw new BadRequest('종목코드가 올바르지 않습니다');
     const column = isColumnCode(b.code);
     if (column && !official) throw new BadRequest(`${b.code === SIHWANG_CODE ? '주식 시황' : '주식 강의'}는 관리자 모드에서만 쓸 수 있습니다`);
-    const title = column ? checkTitle(b.title) : null;
+    const title = column ? checkTitle(b.title) : String(b.title ?? '').trim() ? checkTitle(b.title) : null;  // 토론글 제목은 선택 (비우면 목록에 본문 첫 줄)
     const content = column ? checkColumn(b.code, b.content) : official ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);
     const sentiment = SENTIMENTS.includes(b.sentiment) ? b.sentiment : 'neutral';
 
