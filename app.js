@@ -1140,17 +1140,20 @@ const aiSummary = p => p.summary || String(p.content || '').split(/(?<=다\.)\s/
 
 // 게시글 본문: 처음엔 4줄까지만 (styles.css .post-body.clamp), 넘치면 '더 보기' 버튼
 // AI 운영자 글은 제목 + 핵심 한 줄만 보이고 표·설명은 '더 보기'로 펼침 (일반 글과 같은 버튼)
-function postBodyHtml(p) {
+function postBodyHtml(p, full = false) {
+  if (full && p.ai && !p.blind) return `${p.headline ? `<div class="ai-headline">${escHtml(p.headline)}</div>` : ''}<div class="ai-detail">${aiTablesHtml(p)}<div class="post-body">${escHtml(p.content)}</div>${aiSrcHtml(p)}</div>`;  // 본문 화면: 접지 않고 전부
   if (p.ai && !p.blind) return `${p.headline ? `<div class="ai-headline">${escHtml(p.headline)}</div>` : ''}<div class="ai-summary">${escHtml(aiSummary(p))}</div>
       <button class="btn-more" data-act="toggleAi">더 보기</button>
       <div class="ai-detail hidden">${aiTablesHtml(p)}<div class="post-body">${escHtml(p.content)}</div>${aiSrcHtml(p)}
       <button class="btn-more" data-act="foldAi">접기</button></div>`;
-  return postTextHtml(p);
+  return postTextHtml(p, full);
 }
-function postTextHtml(p) {
+function postTextHtml(p, full = false) {
   // 운영자 글에 사진·표·그래프가 있으면 서버가 그린 HTML (api/posts.js withHtml), 길면 접어 둠
+  if (p.html != null && full) return `<div class="post-body col-body rich op-rich">${p.html}</div>`;
   if (p.html != null) return `<div class="post-body col-body rich op-rich clamp">${p.html}</div><button class="btn-more" data-act="toggleMore">더 보기</button>`;
   const text = String(p.content || '');
+  if (full) return `<div class="post-body">${escHtml(text)}</div>`;
   const maybeLong = text.length > POST_PREVIEW || text.split('\n').length > POST_PREVIEW_LINES;
   return `<div class="post-body${maybeLong ? ' clamp' : ''}">${escHtml(text)}</div>${maybeLong ? '<button class="btn-more" data-act="toggleMore">더 보기</button>' : ''}`;
 }
@@ -1273,7 +1276,7 @@ function drawPosts() {
           ${likeBtnHtml(p)}
           ${p.member && !isMyPost(p) ? `<button class="btn-follow ${myFollowing.has(p.nick) ? 'following' : ''}" data-nick="${escHtml(p.nick)}" data-act="openAuthor">${myFollowing.has(p.nick) ? '팔로잉' : '팔로우'}</button>` : ''}
         </div>
-        ${editing ? editFormHtml(p) : p.blind ? `<div class="post-body post-blind">🚫 ${escHtml(p.content)}</div>` : postBodyHtml(p)}
+        ${editing ? editFormHtml(p) : p.blind ? `<div class="post-body post-blind">🚫 ${escHtml(p.content)}</div>` : postBodyHtml(p, true)}
         <div class="post-tools">
           ${p.editedTs ? `<span class="post-edited">수정됨 · ${timeAgo(p.editedTs)}</span>` : ''}
           ${canManage(p) ? `<button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="edit">수정</button>
