@@ -1213,7 +1213,7 @@ async function renderPosts(keep = false) {
     if (currentStock === s) el.innerHTML = `<p class="empty-msg">게시글을 불러오지 못했습니다. (${escHtml(e.message)})</p>`;
     return;
   }
-  if (column && keep) { columnPage = keepPage; columnOpenId = currentPosts.some(p => p.id === keepOpen) ? keepOpen : null; }
+  if (keep) { columnPage = keepPage; columnOpenId = currentPosts.some(p => p.id === keepOpen) ? keepOpen : null; }
   drawPosts();
   if (!column) countPostViews(s, currentPosts, code);  // 칼럼은 글을 열 때 셈
   if (column && pendingColumnId) {
@@ -1245,32 +1245,49 @@ function drawPosts() {
   if (isColumnTab()) return drawColumn(el);
   const draftBox = isAdmin() ? '<div id="stockDraftCard"></div>' : '';  // 관리자: 루틴이 쓴 이 종목 운영자 글 초안
   if (isAdmin()) queueMicrotask(drawStockDraft);
-  if (!currentPosts.length) {
-    el.innerHTML = draftBox + '<p class="empty-msg">첫 번째 의견을 남겨보세요!</p>';
+  // 시황과 같은 게시판 형식: 목록은 제목(첫 줄)·작성자·날짜·조회수, 누르면 본문
+  const p = columnOpenId && currentPosts.find(x => x.id === columnOpenId);
+  if (!p) {
+    columnOpenId = null;
+    if (!currentPosts.length) { el.innerHTML = draftBox + '<p class="empty-msg">첫 번째 의견을 남겨보세요!</p>'; return; }
+    const pages = Math.max(1, Math.ceil(currentPosts.length / COLUMN_PAGE_SIZE));
+    columnPage = Math.min(Math.max(1, columnPage), pages);
+    const shown = currentPosts.slice((columnPage - 1) * COLUMN_PAGE_SIZE, columnPage * COLUMN_PAGE_SIZE);
+    el.innerHTML = draftBox + `<div class="col-list">${shown.map(x => `
+      <button class="col-row${x.pinned ? ' pinned' : ''}" data-id="${escHtml(x.id)}" data-act="openColumn">
+        <span class="col-title">${x.pinned ? '📌 ' : ''}${escHtml(discussTitle(x))}</span>
+        <span class="col-meta">${escHtml(x.nick)} · ${timeAgo(x.ts)} · ${EYE_ICON}${(x.views || 0).toLocaleString()}${x.likes ? ` · 👍${x.likes}` : ''}</span>
+      </button>`).join('')}</div>${pagerHtml(columnPage, pages, 'goColumnPage')}`;
     return;
   }
-  el.innerHTML = draftBox + currentPosts.map(p => `
-    <div class="post-item${p.pinned ? ' pinned' : ''}">
-      ${p.pinned ? '<div class="pin-badge">📌 상단 고정</div>' : ''}
-      <div class="post-header">
-        <span class="post-nick">${escHtml(p.nick)}</span>${memberBadgeHtml(p)}
-        <span class="post-time">${timeAgo(p.ts)}</span>${viewsHtml(p)}
-        ${isMyPost(p) || p.blind || p.official ? '' : `<button class="btn-tool btn-report btn-report-head" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="report">신고</button>`}
-        ${likeBtnHtml(p)}
-        ${p.member && !isMyPost(p) ? `<button class="btn-follow ${myFollowing.has(p.nick) ? 'following' : ''}" data-nick="${escHtml(p.nick)}" data-act="openAuthor">${myFollowing.has(p.nick) ? '팔로잉' : '팔로우'}</button>` : ''}
+  const editing = postAction?.id === p.id && postAction.mode === 'edit';
+  el.innerHTML = draftBox + `
+    <div class="col-article">
+      <button class="btn-tool col-back" data-act="closeColumn">← 목록</button>
+      <div class="post-item${p.pinned ? ' pinned' : ''}">
+        ${p.pinned ? '<div class="pin-badge">📌 상단 고정</div>' : ''}
+        <div class="post-header">
+          <span class="post-nick">${escHtml(p.nick)}</span>${memberBadgeHtml(p)}
+          <span class="post-time">${timeAgo(p.ts)}</span>${viewsHtml(p)}
+          ${isMyPost(p) || p.blind || p.official ? '' : `<button class="btn-tool btn-report btn-report-head" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="report">신고</button>`}
+          ${likeBtnHtml(p)}
+          ${p.member && !isMyPost(p) ? `<button class="btn-follow ${myFollowing.has(p.nick) ? 'following' : ''}" data-nick="${escHtml(p.nick)}" data-act="openAuthor">${myFollowing.has(p.nick) ? '팔로잉' : '팔로우'}</button>` : ''}
+        </div>
+        ${editing ? editFormHtml(p) : p.blind ? `<div class="post-body post-blind">🚫 ${escHtml(p.content)}</div>` : postBodyHtml(p)}
+        <div class="post-tools">
+          ${p.editedTs ? `<span class="post-edited">수정됨 · ${timeAgo(p.editedTs)}</span>` : ''}
+          ${canManage(p) ? `<button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="edit">수정</button>
+          <button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="delete">삭제</button>` : ''}
+          ${adminDeleteBtnHtml(p)}
+        </div>
+        ${postAction?.id === p.id && postAction.mode === 'delete' ? deleteFormHtml(p) : ''}
+        ${postAction?.id === p.id && postAction.mode === 'report' ? reportFormHtml(p) : ''}
       </div>
-      ${postAction?.id === p.id && postAction.mode === 'edit' ? editFormHtml(p) : p.blind ? `<div class="post-body post-blind">🚫 ${escHtml(p.content)}</div>` : postBodyHtml(p)}
-      <div class="post-tools">
-        ${p.editedTs ? `<span class="post-edited">수정됨 · ${timeAgo(p.editedTs)}</span>` : ''}
-        ${canManage(p) ? `<button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="edit">수정</button>
-        <button class="btn-tool" data-id="${escHtml(p.id)}" data-act="postAction" data-mode="delete">삭제</button>` : ''}
-        ${adminDeleteBtnHtml(p)}
-      </div>
-      ${postAction?.id === p.id && postAction.mode === 'delete' ? deleteFormHtml(p) : ''}
-      ${postAction?.id === p.id && postAction.mode === 'report' ? reportFormHtml(p) : ''}
-    </div>
-  `).join('');
+      ${editing ? '' : columnNavHtml(p)}
+    </div>`;
 }
+// 토론글 목록 제목: 제목이 없으니 본문 첫 줄 (가려진 글은 안내)
+const discussTitle = p => p.blind ? '신고로 가려진 글입니다' : (stripColumnImgs(String(p.content || '')).split(/\r?\n/).map(l => l.trim()).find(Boolean) || '(내용 없음)').slice(0, 60);
 
 // ── 운영자 칼럼: 목록은 제목만, 누르면 본문 ──
 function drawColumn(el) {
@@ -1312,10 +1329,10 @@ function drawColumn(el) {
 }
 // 글 아래: 이전 글(먼저 쓴 글) · 목록으로 · 다음 글(나중에 쓴 글) — 강의 목록은 먼저 쓴 글부터, 시황은 최신 글부터라 반대
 function columnNavHtml(p) {
-  const i = currentPosts.findIndex(x => x.id === p.id), d = opBoard().latest ? -1 : 1;
+  const i = currentPosts.findIndex(x => x.id === p.id), d = !opBoard() || opBoard().latest ? -1 : 1;
   const prev = currentPosts[i - d], next = currentPosts[i + d];
   const link = (x, label, cls) => x
-    ? `<button class="col-nav-btn ${cls}" data-id="${escHtml(x.id)}" data-act="openColumn"><span class="col-nav-label">${label}</span><span class="col-nav-title">${escHtml(x.title || '')}</span></button>`
+    ? `<button class="col-nav-btn ${cls}" data-id="${escHtml(x.id)}" data-act="openColumn"><span class="col-nav-label">${label}</span><span class="col-nav-title">${escHtml(x.title || discussTitle(x))}</span></button>`
     : `<span class="col-nav-btn ${cls} disabled"><span class="col-nav-label">${label}</span><span class="col-nav-title">${cls === 'prev' ? '이전 글이 없습니다' : '다음 글이 없습니다'}</span></span>`;
   return `<nav class="col-nav">
       ${link(prev, '← 이전 글', 'prev')}
@@ -1328,6 +1345,7 @@ const colDate = ts => { const d = new Date(ts); return `${d.getFullYear()}.${Str
 const syncColumnUrl = id => { try { history.replaceState(history.state, '', id ? `/?${currentModalTab === 'sihwang' ? 'sihwang' : 'column'}=${encodeURIComponent(id)}` : location.pathname); } catch {} };
 function openColumn(id) {
   columnOpenId = id;
+  if (!isColumnTab()) { postAction = null; drawPosts(); scrollColumnTop(); return; }  // 토론글은 목록에 본문이 이미 있고 조회수도 목록을 열 때 셈
   syncColumnUrl(id);
   postAction = null;
   drawPosts();
@@ -1692,7 +1710,7 @@ async function uploadColumnImage(file) {
 }
 
 function closeColumn() {
-  syncColumnUrl(null);
+  if (isColumnTab()) syncColumnUrl(null);
   const i = currentPosts.findIndex(x => x.id === columnOpenId);
   if (i >= 0) columnPage = Math.floor(i / COLUMN_PAGE_SIZE) + 1;  // 보던 글이 있는 페이지로 돌아감
   columnOpenId = null;
@@ -1849,6 +1867,7 @@ async function submitPost() {
         const pin = post.official && !post.ai && String(post.content).startsWith('[운영자 종목 체크포인트]');
         currentPosts.splice(pin ? 0 : currentPosts.filter(p => p.pinned).length, 0, pin ? { ...post, pinned: true } : post);
         columnPage = 1;
+        columnOpenId = null;
       }
     }
     postCounts[code] = (postCounts[code] || 0) + 1;
