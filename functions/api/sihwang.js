@@ -12,7 +12,7 @@ import { stockCandidates, stockDetail, usStockCandidates, usStockDetail, isUsBoa
 //   market 'stock'(2026-12-02~): 종목 게시판 운영자 글 초안 (평일 저녁 루틴, 하루 2~5개)
 //      { op:'data', market:'stock' }                후보 종목(시총 순) + 핫이슈 조건 + 최근 초안 기록
 //      { op:'data', market:'stock', code }          한 종목 상세 (시세·지표·일봉·수급·공시·뉴스·최근 운영자 글)
-//      { op:'save', market:'stock', code, summary, content, format, angle }  종목 초안 저장 (Redis stockdrafts, 종목마다 하나) → 관리자 모드 그 종목 게시판 맨 위 초안 카드
+//      { op:'save', market:'stock', code, title?, summary, content, format, angle }  종목 초안 저장 (Redis stockdrafts, 종목마다 하나) → 관리자 모드 그 종목 게시판 맨 위 초안 카드
 const STOCK_PENDING_MAX = 20;  // 안 올린 종목 초안이 이만큼 쌓이면 더 저장하지 않음
 
 const DRAFT_KEYS = { kr: 'sihwang:draft', us: 'sihwang:draft:us', weekly: 'sihwang:draft:weekly' };  // api/posts.js SIHWANG_DRAFT_KEYS와 같음
@@ -64,7 +64,8 @@ async function publishStock(b, code, us, summary, content, chars) {
   const name = us ? usBoardStockName(code) : boardStockName(code);
   const format = String(b.format ?? '').slice(0, 40), angle = String(b.angle ?? '').slice(0, 80);
   const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
-  const post = { id, code, nick: '운영자', content, sentiment: 'neutral', ts: now, official: true };
+  const title = String(b.title ?? '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);  // 목록 제목 (없으면 사이트가 본문 첫 줄을 씀)
+  const post = { id, code, nick: '운영자', ...(title ? { title } : {}), content, sentiment: 'neutral', ts: now, official: true };
   await redis([
     ['SET', `post:${id}`, JSON.stringify(post)],
     ['LPUSH', `posts:${code}`, id],
@@ -120,7 +121,7 @@ async function stockOp(b, request) {
     const [raw] = await redis([['HGET', STOCK_DRAFTS, code]]);
     if (!raw) return { error: '그 종목 초안이 없음' };
     const d = JSON.parse(raw);
-    return publishStock({ format: d.format, angle: d.angle }, code, us, d.summary, d.content, richTextLength(d.content));
+    return publishStock({ format: d.format, angle: d.angle, title: d.title }, code, us, d.summary, d.content, richTextLength(d.content));
   }
   const summary = String(b.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
@@ -132,7 +133,8 @@ async function stockOp(b, request) {
   if (!Number(exists) && Number(pending) >= STOCK_PENDING_MAX) return { error: `안 올린 종목 초안이 ${STOCK_PENDING_MAX}개 쌓여 있어 저장하지 않음` };
   const name = us ? usBoardStockName(code) : boardStockName(code);
   const format = String(b.format ?? '').slice(0, 40), angle = String(b.angle ?? '').slice(0, 80);
-  const draft = { code, name, summary, content, format, angle, ts: now };
+  const title = String(b.title ?? '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+  const draft = { code, name, ...(title ? { title } : {}), summary, content, format, angle, ts: now };
   const date = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
   await redis([
     ['HSET', STOCK_DRAFTS, code, JSON.stringify(draft)],
