@@ -59,7 +59,7 @@ const report = [];
 const subList = key => members[key].filter(s => s.code.endsWith('0') && stats[s.code] && !(EXCLUDE[key] || []).includes(s.name));
 // 2026-10-19부터 탭마다 64개: 진입 기준 min(시총순위, 토론순위, 거래대금순위×2)이 작은 순 64개 (합친 탭은 합친 후보 전체에서)
 const TARGET_N = 64;  // PC 한 줄 6칸: 시장·업종 카드 2 + 64 = 66칸 (빈칸 없음)
-const US_N = 64;  // 미국 주식: 보관금액 TOP 50 + 보충 순위 14
+const US_N = 117;  // 미국 주식: 보관금액 TOP 50 + 보충 순위 67 (개별 종목 75개 + ETF 42개)
 const DRY = process.argv.includes('--dry');  // 목록만 보고 stocks.js는 안 바꿈
 function targetPick(list, n) {
   const rankOf = k => { const r = new Map([...list].sort((a, b) => k(b) - k(a)).map((s, i) => [s.code, i + 1])); return c => r.get(c); };

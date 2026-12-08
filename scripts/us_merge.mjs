@@ -8,7 +8,7 @@ const extra = JSON.parse(fs.readFileSync(S('./data/us_extra.json')));
 const used = new Set(us.rows.map(r => r.code));
 const rows = [...us.rows];
 for (const c of extra) {
-  if (rows.length >= 100) break;
+  if (rows.length >= 140) break;
   if (used.has(c.code)) continue;   // 예: SOXL 옛 ISIN
   used.add(c.code);
   const basic = await (await fetch(`https://api.stock.naver.com/stock/${c.code}/basic`, { headers: UA })).json();

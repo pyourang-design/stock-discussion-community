@@ -916,10 +916,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockJOBY.K.svg",
-   "price": 5.44,
-   "change": -5.39,
-   "capKrw": 7215210431145,
-   "capText": "7조 2,152억원"
+   "price": 3.72,
+   "change": 2.48,
+   "capKrw": 4990229193359,
+   "capText": "4조 9,902억원"
   },
   {
    "rank": 52,
@@ -936,10 +936,10 @@
    "exchange": "NASDAQ",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDIshares.svg",
-   "price": 77.98,
-   "change": 0.14,
+   "price": 80.38,
+   "change": -0.31,
    "capKrw": 0,
-   "capText": "64조 6,864억원"
+   "capText": "65조 3,656억원"
   },
   {
    "rank": 53,
@@ -956,10 +956,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockSMR.svg",
-   "price": 7.2,
-   "change": -1.64,
-   "capKrw": 4128024883884,
-   "capText": "4조 1,280억원"
+   "price": 3.22,
+   "change": -0.62,
+   "capKrw": 1826555870003,
+   "capText": "1조 8,266억원"
   },
   {
    "rank": 54,
@@ -976,10 +976,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockORCL.K.svg",
-   "price": 141.4,
-   "change": 4.59,
-   "capKrw": 572039113264881,
-   "capText": "572조 391억원"
+   "price": 97.18,
+   "change": 2.51,
+   "capKrw": 398783705668485,
+   "capText": "398조 7,837억원"
   },
   {
    "rank": 55,
@@ -996,10 +996,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockUNH.svg",
-   "price": 379.3,
-   "change": 2.25,
-   "capKrw": 454340834635712,
-   "capText": "454조 3,408억원"
+   "price": 361.58,
+   "change": 0.83,
+   "capKrw": 427496697576358,
+   "capText": "427조 4,967억원"
   },
   {
    "rank": 56,
@@ -1016,10 +1016,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage3x.svg",
-   "price": 25.99,
-   "change": 0.35,
+   "price": 28.52,
+   "change": -1.01,
    "capKrw": 0,
-   "capText": "2조 8,111억원"
+   "capText": "2조 2,616억원"
   },
   {
    "rank": 57,
@@ -1036,10 +1036,10 @@
    "exchange": "NASDAQ",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 36.86,
-   "change": -1.13,
+   "price": 10.09,
+   "change": -1.66,
    "capKrw": 0,
-   "capText": "5조 3,263억원"
+   "capText": "1조 8,824억원"
   },
   {
    "rank": 58,
@@ -1056,10 +1056,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage3x.svg",
-   "price": 17.85,
-   "change": 1.13,
+   "price": 7.33,
+   "change": 4.71,
    "capKrw": 0,
-   "capText": "1조 5,174억원"
+   "capText": "1조 363억원"
   },
   {
    "rank": 59,
@@ -1076,10 +1076,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 25.52,
-   "change": 0.91,
+   "price": 7.96,
+   "change": -3.16,
    "capKrw": 0,
-   "capText": "1조 4,409억원"
+   "capText": "4,987억원"
   },
   {
    "rank": 60,
@@ -1096,10 +1096,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFInverse3x.svg",
-   "price": 34.39,
-   "change": 1.78,
+   "price": 53.51,
+   "change": 2.04,
    "capKrw": 0,
-   "capText": "2조 9,288억원"
+   "capText": "2조 3,595억원"
   },
   {
    "rank": 61,
@@ -1116,10 +1116,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockRGTI.O.svg",
-   "price": 14.03,
-   "change": -0.78,
-   "capKrw": 6249163931440,
-   "capText": "6조 2,492억원"
+   "price": 10.94,
+   "change": 0.55,
+   "capKrw": 4948185983332,
+   "capText": "4조 9,482억원"
   },
   {
    "rank": 62,
@@ -1136,10 +1136,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDSPDR.svg",
-   "price": 384.58,
-   "change": 1.57,
+   "price": 344.61,
+   "change": -0.51,
    "capKrw": 0,
-   "capText": "190조 9,186억원"
+   "capText": "165조 153억원"
   },
   {
    "rank": 63,
@@ -1156,10 +1156,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCPNG.K.svg",
-   "price": 15.82,
-   "change": 2.66,
-   "capKrw": 37948689575647,
-   "capText": "37조 9,487억원"
+   "price": 17.36,
+   "change": 5.85,
+   "capKrw": 41055301691222,
+   "capText": "41조 553억원"
   },
   {
    "rank": 64,
@@ -1176,10 +1176,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockPANW.O.svg",
-   "price": 418.78,
-   "change": 5.09,
-   "capKrw": 457149042380000,
-   "capText": "457조 1,490억원"
+   "price": 471.11,
+   "change": 3.51,
+   "capKrw": 510357938545000,
+   "capText": "510조 3,579억원"
   },
   {
    "rank": 65,
@@ -1196,10 +1196,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCOIN.O.svg",
-   "price": 179.39,
-   "change": 4.3,
-   "capKrw": 63161492145887,
-   "capText": "63조 1,615억원"
+   "price": 98.67,
+   "change": 0.12,
+   "capKrw": 34470890416053,
+   "capText": "34조 4,709억원"
   },
   {
    "rank": 66,
@@ -1216,10 +1216,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockNFLX.O.svg",
-   "price": 70.3,
-   "change": -1.77,
-   "capKrw": 390641458083094,
-   "capText": "390조 6,415억원"
+   "price": 59.46,
+   "change": 0.81,
+   "capKrw": 322171941344344,
+   "capText": "322조 1,719억원"
   },
   {
    "rank": 67,
@@ -1236,10 +1236,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDEmpowered.svg",
-   "price": 118.56,
-   "change": 0.07,
+   "price": 119.34,
+   "change": 0.01,
    "capKrw": 0,
-   "capText": "19조 2,748억원"
+   "capText": "19조 9,293억원"
   },
   {
    "rank": 68,
@@ -1256,10 +1256,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 18.88,
-   "change": 1.18,
+   "price": 5.85,
+   "change": -1.02,
    "capKrw": 0,
-   "capText": "1조 6,754억원"
+   "capText": "5,277억원"
   },
   {
    "rank": 69,
@@ -1276,10 +1276,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 12.17,
-   "change": 0.33,
+   "price": 4.69,
+   "change": 1.08,
    "capKrw": 0,
-   "capText": "6,350억원"
+   "capText": "3,273억원"
   },
   {
    "rank": 70,
@@ -1296,10 +1296,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockKO.svg",
-   "price": 88.05,
-   "change": 0.32,
-   "capKrw": 505561260498987,
-   "capText": "505조 5,613억원"
+   "price": 97.05,
+   "change": 0.74,
+   "capKrw": 550890750717034,
+   "capText": "550조 8,908억원"
   },
   {
    "rank": 71,
@@ -1316,10 +1316,10 @@
    "exchange": "NASDAQ",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 33.73,
-   "change": -1.55,
+   "price": 11.22,
+   "change": -3.44,
    "capKrw": 0,
-   "capText": "5조 4,010억원"
+   "capText": "1조 6,563억원"
   },
   {
    "rank": 72,
@@ -1336,10 +1336,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 13.71,
-   "change": -3.59,
+   "price": 16.26,
+   "change": -3.21,
    "capKrw": 0,
-   "capText": "2조 2,255억원"
+   "capText": "5,643억원"
   },
   {
    "rank": 73,
@@ -1356,10 +1356,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockDELL.K.svg",
-   "price": 586.06,
-   "change": 2,
-   "capKrw": 497267288843643,
-   "capText": "497조 2,673억원"
+   "price": 341.99,
+   "change": 2.35,
+   "capKrw": 286914194331174,
+   "capText": "286조 9,142억원"
   },
   {
    "rank": 74,
@@ -1376,10 +1376,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockMRNA.O.svg",
-   "price": 225,
-   "change": 14.21,
-   "capKrw": 119875566120863,
-   "capText": "119조 8,756억원"
+   "price": 256.68,
+   "change": -0.66,
+   "capKrw": 137040778603229,
+   "capText": "137조 408억원"
   },
   {
    "rank": 75,
@@ -1396,10 +1396,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockASST.O.svg",
-   "price": 27.8,
-   "change": -1.52,
-   "capKrw": 3746709808447,
-   "capText": "3조 7,467억원"
+   "price": 9.78,
+   "change": -5.05,
+   "capKrw": 1649917953138,
+   "capText": "1조 6,499억원"
   },
   {
    "rank": 76,
@@ -1416,10 +1416,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDTidal.svg",
-   "price": 15.66,
-   "change": 1.82,
+   "price": 6.37,
+   "change": 0.32,
    "capKrw": 0,
-   "capText": "1조 3,966억원"
+   "capText": "6,240억원"
   },
   {
    "rank": 77,
@@ -1436,10 +1436,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
-   "price": 14.63,
-   "change": 1.25,
+   "price": 4.51,
+   "change": -0.66,
    "capKrw": 0,
-   "capText": "7,651억원"
+   "capText": "2,545억원"
   },
   {
    "rank": 78,
@@ -1456,10 +1456,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCOHR.K.svg",
-   "price": 312.62,
-   "change": 3.4,
-   "capKrw": 81742381669924,
-   "capText": "81조 7,424억원"
+   "price": 230.5,
+   "change": -3.54,
+   "capKrw": 59903945143998,
+   "capText": "59조 9,039억원"
   },
   {
    "rank": 79,
@@ -1476,10 +1476,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockGDXU.K.svg",
-   "price": 109.15,
-   "change": 8.93,
-   "capKrw": 1311636780278,
-   "capText": "1조 3,116억원"
+   "price": 65.04,
+   "change": -2.68,
+   "capKrw": 1287306002437,
+   "capText": "1조 2,873억원"
   },
   {
    "rank": 80,
@@ -1496,10 +1496,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDIshares.svg",
-   "price": 54.78,
-   "change": 2.49,
+   "price": 40.72,
+   "change": -0.42,
    "capKrw": 0,
-   "capText": "39조 8,489억원"
+   "capText": "29조 7,611억원"
   },
   {
    "rank": 81,
@@ -1516,10 +1516,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockNKE.svg",
-   "price": 34.71,
-   "change": -0.09,
-   "capKrw": 68800240187698,
-   "capText": "68조 8,002억원"
+   "price": 34.38,
+   "change": 0.56,
+   "capKrw": 67380158695350,
+   "capText": "67조 3,802억원"
   },
   {
    "rank": 82,
@@ -1536,10 +1536,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockBRKa.svg",
-   "price": 774295,
-   "change": 0.97,
-   "capKrw": 504713762124875,
-   "capText": "504조 7,138억원"
+   "price": 866780,
+   "change": 0.14,
+   "capKrw": 549528189715960,
+   "capText": "549조 5,282억원"
   },
   {
    "rank": 83,
@@ -1556,10 +1556,10 @@
    "exchange": "AMEX",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDTidal.svg",
-   "price": 19.04,
-   "change": 3.87,
+   "price": 10.19,
+   "change": 0,
    "capKrw": 0,
-   "capText": "4,925억원"
+   "capText": "2,509억원"
   },
   {
    "rank": 84,
@@ -1576,10 +1576,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockHOOD.O.svg",
-   "price": 109.02,
-   "change": 1.88,
-   "capKrw": 130804953476969,
-   "capText": "130조 8,050억원"
+   "price": 69.38,
+   "change": 0.42,
+   "capKrw": 82437193890961,
+   "capText": "82조 4,372억원"
   },
   {
    "rank": 85,
@@ -1596,10 +1596,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockNET.svg",
-   "price": 360.93,
-   "change": 5.57,
-   "capKrw": 171509741873458,
-   "capText": "171조 5,097억원"
+   "price": 376,
+   "change": 3.78,
+   "capKrw": 177809866257660,
+   "capText": "177조 8,099억원"
   },
   {
    "rank": 86,
@@ -1616,10 +1616,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockAGNC.O.svg",
-   "price": 8.67,
-   "change": -0.12,
-   "capKrw": 13716156671503,
-   "capText": "13조 7,162억원"
+   "price": 7.63,
+   "change": -1.42,
+   "capKrw": 12824401334836,
+   "capText": "12조 8,244억원"
   },
   {
    "rank": 87,
@@ -1636,10 +1636,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockMCD.svg",
-   "price": 235.23,
-   "change": -0.7,
-   "capKrw": 222138891386227,
-   "capText": "222조 1,389억원"
+   "price": 283.35,
+   "change": -0.25,
+   "capKrw": 263879029466234,
+   "capText": "263조 8,790억원"
   },
   {
    "rank": 88,
@@ -1656,10 +1656,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockLLY.svg",
-   "price": 1179.27,
-   "change": 0.83,
-   "capKrw": 1481447327894384,
-   "capText": "1,481조 4,473억원"
+   "price": 1424.1,
+   "change": -0.31,
+   "capKrw": 1767753940714717,
+   "capText": "1,767조 7,539억원"
   },
   {
    "rank": 89,
@@ -1676,10 +1676,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockAAOI.O.svg",
-   "price": 109.64,
-   "change": 3.53,
-   "capKrw": 12423028014447,
-   "capText": "12조 4,230억원"
+   "price": 35.23,
+   "change": -0.63,
+   "capKrw": 4219004001531,
+   "capText": "4조 2,190억원"
   },
   {
    "rank": 90,
@@ -1692,14 +1692,14 @@
    "code": "MRK",
    "ticker": "MRK",
    "name": "머크 앤 코",
-   "nameEng": "Merck & Co Inc",
+   "nameEng": "Merck & Co.  Inc.",
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockMRK.svg",
-   "price": 145.6,
-   "change": 2.26,
-   "capKrw": 479379344212909,
-   "capText": "479조 3,793억원"
+   "price": 143.85,
+   "change": 0.56,
+   "capKrw": 467928468932971,
+   "capText": "467조 9,285억원"
   },
   {
    "rank": 91,
@@ -1716,10 +1716,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockARM.O.svg",
-   "price": 266.28,
-   "change": -3.27,
-   "capKrw": 379514504880000,
-   "capText": "379조 5,145억원"
+   "price": 153.43,
+   "change": -0.27,
+   "capKrw": 216622446950000,
+   "capText": "216조 6,224억원"
   },
   {
    "rank": 92,
@@ -1736,10 +1736,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockSTX.O.svg",
-   "price": 783,
-   "change": 1.06,
-   "capKrw": 239327903384226,
-   "capText": "239조 3,279억원"
+   "price": 513.79,
+   "change": 0.82,
+   "capKrw": 155630013793664,
+   "capText": "155조 6,300억원"
   },
   {
    "rank": 93,
@@ -1756,10 +1756,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockTWST.O.svg",
-   "price": 159.78,
-   "change": 5.08,
-   "capKrw": 14130066415239,
-   "capText": "14조 1,301억원"
+   "price": 114.19,
+   "change": 4.98,
+   "capKrw": 10272736125061,
+   "capText": "10조 2,727억원"
   },
   {
    "rank": 94,
@@ -1776,10 +1776,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockVRT.svg",
-   "price": 242.78,
-   "change": -0.39,
-   "capKrw": 124732283521415,
-   "capText": "124조 7,323억원"
+   "price": 178.85,
+   "change": 2.33,
+   "capKrw": 90871400282572,
+   "capText": "90조 8,714억원"
   },
   {
    "rank": 95,
@@ -1796,10 +1796,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockDOCN.K.svg",
-   "price": 134.82,
-   "change": 8.81,
-   "capKrw": 21154593995420,
-   "capText": "21조 1,546억원"
+   "price": 78.89,
+   "change": 3.86,
+   "capKrw": 12282920345833,
+   "capText": "12조 2,829억원"
   },
   {
    "rank": 96,
@@ -1816,10 +1816,10 @@
    "exchange": "NYSE",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockRDW.svg",
-   "price": 9.58,
-   "change": -1.84,
-   "capKrw": 3196033009393,
-   "capText": "3조 1,960억원"
+   "price": 6.69,
+   "change": 0.91,
+   "capKrw": 2208799752068,
+   "capText": "2조 2,088억원"
   },
   {
    "rank": 97,
@@ -1836,10 +1836,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockASTS.O.svg",
-   "price": 50.97,
-   "change": -10.48,
-   "capKrw": 26468368017554,
-   "capText": "26조 4,684억원"
+   "price": 27.18,
+   "change": 1.08,
+   "capKrw": 14371712533497,
+   "capText": "14조 3,717억원"
   },
   {
    "rank": 98,
@@ -1856,10 +1856,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockOKTA.O.svg",
-   "price": 232.13,
-   "change": 5.41,
-   "capKrw": 54155587401687,
-   "capText": "54조 1,556억원"
+   "price": 223.47,
+   "change": 7.06,
+   "capKrw": 51591617536687,
+   "capText": "51조 5,916억원"
   },
   {
    "rank": 99,
@@ -1876,10 +1876,10 @@
    "exchange": "NASDAQ",
    "etf": false,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCRWV.O.svg",
-   "price": 82.08,
-   "change": 0.61,
-   "capKrw": 60412980867674,
-   "capText": "60조 4,130억원"
+   "price": 44.87,
+   "change": -0.8,
+   "capKrw": 33239122642317,
+   "capText": "33조 2,391억원"
   },
   {
    "rank": 100,
@@ -1896,10 +1896,390 @@
    "exchange": "NASDAQ",
    "etf": true,
    "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDGoldmanSachs.svg",
-   "price": 58.19,
-   "change": 0.45,
+   "price": 50.55,
+   "change": 0.82,
    "capKrw": 0,
-   "capText": "8조 4,876억원"
+   "capText": "8조 6,071억원"
+  },
+  {
+   "rank": 101,
+   "isin": "US22788C1053",
+   "seibroName": "CROWDSTRIKE HOLDINGS INC CL A",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 40,
+   "code": "CRWD.O",
+   "ticker": "CRWD",
+   "name": "크라우드 스트라이크 홀딩스",
+   "nameEng": "CrowdStrike Holdings  Inc.",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCRWD.O.svg",
+   "price": 257.23,
+   "change": 4.79,
+   "capKrw": 349799902716492,
+   "capText": "349조 7,999억원"
+  },
+  {
+   "rank": 102,
+   "isin": "US46438T3095",
+   "seibroName": "ISHARES NASDAQ 100 ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 40,
+   "code": "IQQ.O",
+   "ticker": "IQQ",
+   "name": "IShares Nasdaq 100 ETF",
+   "nameEng": "IShares Nasdaq 100 ETF",
+   "exchange": "NASDAQ",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDIshares.svg",
+   "price": 21.99,
+   "change": 0.87,
+   "capKrw": 0,
+   "capText": "1조 7,607억원"
+  },
+  {
+   "rank": 103,
+   "isin": "US9581021055",
+   "seibroName": "WESTERN DIGITAL CORP",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 41,
+   "code": "WDC.O",
+   "ticker": "WDC",
+   "name": "웨스턴 디지털",
+   "nameEng": "Western Digital Corp",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockWDC.O.svg",
+   "price": 298.52,
+   "change": -0.1,
+   "capKrw": 147444865094709,
+   "capText": "147조 4,449억원"
+  },
+  {
+   "rank": 104,
+   "isin": "US88636Y5087",
+   "seibroName": "DEFIANCE DAILY TARGET 2X LONG IONQ ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 42,
+   "code": "IONX.O",
+   "ticker": "IONX",
+   "name": "Defiance Daily Target 2X Long IONQ ETF",
+   "nameEng": "Defiance Daily Target 2X Long IONQ ETF",
+   "exchange": "NASDAQ",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
+   "price": 10.18,
+   "change": -0.97,
+   "capKrw": 0,
+   "capText": "1,057억원"
+  },
+  {
+   "rank": 105,
+   "isin": "US4180561072",
+   "seibroName": "HASBRO INC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 43,
+   "code": "HAS.O",
+   "ticker": "HAS",
+   "name": "해즈브로",
+   "nameEng": "Hasbro  Inc.",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockHAS.O.svg",
+   "price": 117.08,
+   "change": 2.67,
+   "capKrw": 21606960178440,
+   "capText": "21조 6,070억원"
+  },
+  {
+   "rank": 106,
+   "isin": "US02156V1098",
+   "seibroName": "ALTC ACQUISITION CORP",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 46,
+   "code": "OKLO.K",
+   "ticker": "OKLO",
+   "name": "오클로",
+   "nameEng": "Oklo Inc.",
+   "exchange": "NYSE",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockOKLO.K.svg",
+   "price": 19.08,
+   "change": 3.02,
+   "capKrw": 4916622510163,
+   "capText": "4조 9,166억원"
+  },
+  {
+   "rank": 107,
+   "isin": "US87975E7765",
+   "seibroName": "Tema Space Innovators ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 46,
+   "code": "NASA.K",
+   "ticker": "NASA",
+   "name": "Tema Space Innovators ETF",
+   "nameEng": "Tema Space Innovators ETF",
+   "exchange": "AMEX",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDTema.svg",
+   "price": 19.77,
+   "change": 3.13,
+   "capKrw": 0,
+   "capText": "1조 1,181억원"
+  },
+  {
+   "rank": 108,
+   "isin": "US72703X1063",
+   "seibroName": "PLANET LABS PBC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 47,
+   "code": "PL",
+   "ticker": "PL",
+   "name": "플래닛 랩스 PBC",
+   "nameEng": "Planet Labs PBC",
+   "exchange": "NYSE",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockPL.svg",
+   "price": 10.8,
+   "change": 0.47,
+   "capKrw": 5185052151780,
+   "capText": "5조 1,851억원"
+  },
+  {
+   "rank": 109,
+   "isin": "US25461A8412",
+   "seibroName": "DIREXION DAILY GOOGL BULL 1.5X SHARES",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 48,
+   "code": "GGLL.O",
+   "ticker": "GGLL",
+   "name": "Direxion Daily GOOGL Bull 2X ETF",
+   "nameEng": "Direxion Daily GOOGL Bull 2X ETF",
+   "exchange": "NASDAQ",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
+   "price": 64.09,
+   "change": -2.26,
+   "capKrw": 0,
+   "capText": "1조 3,362억원"
+  },
+  {
+   "rank": 110,
+   "isin": "US15675D1037",
+   "seibroName": "CEREBRAS SYSTEMS INC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 48,
+   "code": "CBRS.O",
+   "ticker": "CBRS",
+   "name": "세레브라스 시스템스",
+   "nameEng": "Cerebras Systems Inc",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockCBRS.O.svg",
+   "price": 96.19,
+   "change": -2.13,
+   "capKrw": 30842644282769,
+   "capText": "30조 8,426억원"
+  },
+  {
+   "rank": 111,
+   "isin": "US53656F4173",
+   "seibroName": "ROUNDHILL BALL METAVERSE ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 48,
+   "code": "METV.K",
+   "ticker": "METV",
+   "name": "Roundhill Metaverse ETF",
+   "nameEng": "Roundhill Metaverse ETF",
+   "exchange": "AMEX",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/brand/foreign/StockBRANDRoundhill.svg",
+   "price": 20.5,
+   "change": 2.09,
+   "capKrw": 0,
+   "capText": "2,752억원"
+  },
+  {
+   "rank": 112,
+   "isin": "US01741R1023",
+   "seibroName": "ALLEGHENY TECHNOLOGIES INC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 48,
+   "code": "ATI",
+   "ticker": "ATI",
+   "name": "ATI",
+   "nameEng": "ATI Inc.",
+   "exchange": "NYSE",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockATI.svg",
+   "price": 203.75,
+   "change": 3.03,
+   "capKrw": 36515677421223,
+   "capText": "36조 5,157억원"
+  },
+  {
+   "rank": 113,
+   "isin": "US3364331070",
+   "seibroName": "FIRST SOLAR INC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 49,
+   "code": "FSLR.O",
+   "ticker": "FSLR",
+   "name": "퍼스트 솔라",
+   "nameEng": "First Solar  Inc.",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockFSLR.O.svg",
+   "price": 145.04,
+   "change": -1.43,
+   "capKrw": 20569772773050,
+   "capText": "20조 5,698억원"
+  },
+  {
+   "rank": 114,
+   "isin": "US36828A1016",
+   "seibroName": "GE Vernova",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 49,
+   "code": "GEV",
+   "ticker": "GEV",
+   "name": "GE 버노바",
+   "nameEng": "GE Vernova Inc.",
+   "exchange": "NYSE",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockGEV.svg",
+   "price": 739.55,
+   "change": 1.11,
+   "capKrw": 258281468929120,
+   "capText": "258조 2,815억원"
+  },
+  {
+   "rank": 115,
+   "isin": "US88636R2224",
+   "seibroName": "DEFIANCE DAILY TARGET 2X LONG RKLB ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 49,
+   "code": "RKLX.O",
+   "ticker": "RKLX",
+   "name": "Defiance Daily Target 2X Long RKLB ETF",
+   "nameEng": "Defiance Daily Target 2X Long RKLB ETF",
+   "exchange": "NASDAQ",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
+   "price": 9.12,
+   "change": 9.22,
+   "capKrw": 0,
+   "capText": "1,420억원"
+  },
+  {
+   "rank": 116,
+   "isin": "US88023B1035",
+   "seibroName": "Tempus AI Inc",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 49,
+   "code": "TEM.O",
+   "ticker": "TEM",
+   "name": "템퍼스 AI",
+   "nameEng": "Tempus AI  Inc.",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockTEM.O.svg",
+   "price": 62.17,
+   "change": 1.22,
+   "capKrw": 17144037581808,
+   "capText": "17조 1,440억원"
+  },
+  {
+   "rank": 117,
+   "isin": "US8334451098",
+   "seibroName": "SNOWFLAKE INC",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 50,
+   "code": "SNOW.K",
+   "ticker": "SNOW",
+   "name": "스노우플레이크",
+   "nameEng": "Snowflake Inc.",
+   "exchange": "NYSE",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockSNOW.K.svg",
+   "price": 298.28,
+   "change": 5.57,
+   "capKrw": 140193359852000,
+   "capText": "140조 1,934억원"
+  },
+  {
+   "rank": 118,
+   "isin": "US46125A1007",
+   "seibroName": "INFLECTION POINT ACQUISITIO INTUITIVE MACHINES INC MRGR 944502928 KYG478741211",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 50,
+   "code": "LUNR.O",
+   "ticker": "LUNR",
+   "name": "인튜이티브 머신스",
+   "nameEng": "Intuitive Machines Inc",
+   "exchange": "NASDAQ",
+   "etf": false,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/stock/StockLUNR.O.svg",
+   "price": 9.99,
+   "change": 1.22,
+   "capKrw": 3063868962564,
+   "capText": "3조 639억원"
+  },
+  {
+   "rank": 119,
+   "isin": "US26923N4622",
+   "seibroName": "T-Rex 2X Long MSTR Daily Target ETF",
+   "amt": null,
+   "extra": true,
+   "hits": 1,
+   "best": 50,
+   "code": "MSTU.K",
+   "ticker": "MSTU",
+   "name": "T-Rex 2X Long MSTR Daily Target ETF",
+   "nameEng": "T-Rex 2X Long MSTR Daily Target ETF",
+   "exchange": "AMEX",
+   "etf": true,
+   "logo": "https://ssl.pstatic.net/imgstock/fn/real/logo/etf/StockUSETFLeverage2x.svg",
+   "price": 5.69,
+   "change": -1.56,
+   "capKrw": 0,
+   "capText": "1,917억원"
   }
  ]
 }
