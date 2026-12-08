@@ -1569,7 +1569,10 @@ async function renderHot() {
   for (const [p] of HOT_PERIODS) if (p !== period && !hotFresh(p)) fetchHot(p).catch(() => {});  // 주간·월간도 미리 받아 둠 (탭을 누르면 바로)
 }
 const hotMd = d => d ? `${Number(d.slice(4, 6))}/${Number(d.slice(6, 8))}` : '';
+const hotName = r => (r.name && r.name !== r.code ? r.name : (stockOf(r.code)?.name || r.name));  // 서버가 이름을 못 찾아 코드만 준 종목은 상장 종목 목록에서 찾음
 function drawHot(data) {
+  if (!HIDDEN) loadHidden().then(() => { if (HIDDEN && isOpen('hotOverlay')) drawHot(data); });
+  for (const r of data.rows) r.name = hotName(r);
   const label = Object.fromEntries(data.conds.map(([k, t]) => [k, t])), groupOf = Object.fromEntries(data.conds.map(([k, , g]) => [k, g]));
   const inGroup = k => hotGroup === 'all' || groupOf[k] === hotGroup;
   document.getElementById('hotAsOf').innerHTML = (data.period === 'd' && data.asOf.live ? '<span class="hot-live">실시간</span>' : '') + (data.asOf.date ? `${hotMd(data.asOf.date)} 장 마감 기준` : '') + ` · 종목 ${data.rows.length}개`;
@@ -1622,7 +1625,7 @@ async function openHotStock(code) {
   openModal(code, 'news');
 }
 // 홈 지수 칸 아래 한 줄: 오늘 Hot 종목 상위 3종목 (없으면 숨김, loadHomeStrips)
-const hotTop = data => data.rows.slice(0, 3).map(r => ({ name: r.name, text: Object.values(r.hits)[0][0] }));
+const hotTop = data => data.rows.slice(0, 3).map(r => ({ name: hotName(r), text: Object.values(r.hits)[0][0] }));
 function drawHotLatest(top) {
   const el = document.getElementById('hotLatest');
   if (!el) return;
