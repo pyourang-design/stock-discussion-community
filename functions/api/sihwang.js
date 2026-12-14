@@ -109,6 +109,55 @@ async function publishSihwang(market, title, content) {
   return { id, updated: false };
 }
 
+// 월별 주요 일정 체크포인트 (2026-12-14~, 매월 루틴): market 'monthly' — op 'data'는 이번 달·다음 달 정보와 지난 글 제목, op 'save'는 board 'market'(주식 시장 경제 게시판 SECMKT, 국내+미국 일정) | 'us'(미국 주식 게시판 SECUSA, 미국 일정)에 바로 등록. 매월 말일 10:00 KST 루틴
+const MONTHLY_BOARDS = { market: 'SECMKT', us: 'SECUSA' };
+async function monthlyData(now) {
+  const kst = new Date(now + 9 * 3600e3), y = kst.getUTCFullYear(), m = kst.getUTCMonth();
+  const ym = d => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const cur = new Date(Date.UTC(y, m, 1)), next = new Date(Date.UTC(y, m + 1, 1));
+  const recentTitles = {};  // 게시판별 지난 월별 글 제목 (형식·표현이 겹치지 않게 보라는 용도)
+  for (const [b, code] of Object.entries(MONTHLY_BOARDS)) {
+    const [ids] = await redis([['LRANGE', `posts:${code}`, 0, 59]]);
+    const raws = ids?.length ? (await redis([['MGET', ...ids.map(id => `post:${id}`)]]))[0] : [];
+    recentTitles[b] = (raws || []).filter(Boolean).map(r => JSON.parse(r)).filter(p => p.official && /주요 일정 체크포인트/.test(p.title || '')).slice(0, 4).map(p => p.title);
+  }
+  const done = {};
+  for (const b of Object.keys(MONTHLY_BOARDS)) { const [v] = await redis([['GET', `monthlypub:${b}:${ym(next)}`]]); done[b] = v || null; }
+  const isLastDay = new Date(now + 9 * 3600e3 + 86400e3).getUTCDate() === 1;
+  return { today: kst.toISOString().slice(0, 10), isLastDayOfMonth: isLastDay, thisMonth: ym(cur), nextMonth: ym(next), alreadyPublishedForNextMonth: done, recentTitles };
+}
+async function publishMonthly(b) {
+  const board = b.board === 'us' ? 'us' : 'market', code = MONTHLY_BOARDS[board];
+  const title = String(b.title ?? '').replace(/\s+/g, ' ').trim(), content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
+  const month = String(b.month ?? '');
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "month는 'YYYY-MM' 형식" };
+  if (!title || title.length > TITLE_MAX) return { error: `제목은 1~${TITLE_MAX}자` };
+  const chars = richTextLength(content);
+  if (!chars || chars > CONTENT_MAX) return { error: `표·그래프를 뺀 본문은 1~${CONTENT_MAX}자 (지금 ${chars}자)` };
+  if (content.length > RAW_MAX) return { error: `표·그래프까지 합친 본문은 ${RAW_MAX}자까지 (지금 ${content.length}자)` };
+  const key = `monthlypub:${board}:${month}`, now = Date.now();
+  const [prevId] = await redis([['GET', key]]);
+  if (prevId) {
+    const [raw] = await redis([['GET', `post:${prevId}`]]);
+    if (raw) {  // 같은 달·같은 게시판을 다시 저장 → 올라간 글을 고침
+      const post = { ...JSON.parse(raw), title, content };
+      await redis([['SET', `post:${prevId}`, JSON.stringify(post)], ['DEL', `pgsnap:${code}`]]);
+      return { saved: true, published: true, id: prevId, updated: true, board: code, chars, html: renderRich(content) };
+    }
+  }
+  const id = now.toString(36) + Math.random().toString(36).slice(2, 8);
+  const post = { id, code, nick: '운영자', title, content, sentiment: 'neutral', ts: now, official: true };
+  await redis([
+    ['SET', `post:${id}`, JSON.stringify(post)],
+    ['LPUSH', `posts:${code}`, id],
+    ['LPUSH', 'author:운영자', id],
+    ['HINCRBY', 'postcount', code, 1],
+    ['DEL', `pgsnap:${code}`],
+    ['SET', key, id, 'EX', 70 * 86400],
+  ]);
+  return { saved: true, published: true, id, updated: false, board: code, chars, html: renderRich(content) };
+}
+
 // 종목 초안: 데이터 받기·저장 (응답은 객체, 잘못된 요청은 { error })
 async function stockOp(b, request) {
   const now = Date.now();
@@ -151,6 +200,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const b = await request.json().catch(() => ({}));
     if (b.market === 'stock' || b.market === 'usstock') return json(await stockOp(b, request));
+    if (b.market === 'monthly') { const r = b.op === 'data' ? await monthlyData(Date.now()) : b.op === 'save' ? await publishMonthly(b) : { error: 'unknown op' }; return json(r, r.error ? 400 : 200); }
     const market = b.market === 'us' ? 'us' : b.market === 'weekly' ? 'weekly' : 'kr';
     if (b.op === 'data' && market === 'weekly') return json(await weeklyData(Date.now()));
     if (b.op === 'data') return json(await (market === 'us' ? usData : sihwangData)(Date.now(), new URL(request.url).origin));
