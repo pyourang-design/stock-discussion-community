@@ -1246,8 +1246,7 @@ const viewsHtml = p => `<span class="post-views" data-id="${escHtml(p.id)}" titl
 function drawPosts() {
   const el = document.getElementById('postList');
   if (isColumnTab()) return drawColumn(el);
-  const draftBox = isAdmin() ? '<div id="stockDraftCard"></div>' : '';  // 관리자: 루틴이 쓴 이 종목 운영자 글 초안
-  if (isAdmin()) queueMicrotask(drawStockDraft);
+  const draftBox = '';  // 루틴 글은 바로 등록되므로 초안 카드는 더 이상 표시하지 않음 (drawStockDraft 코드는 남겨 둠)
   // 시황과 같은 게시판 형식: 목록은 제목(첫 줄)·작성자·날짜·조회수, 누르면 본문
   const p = columnOpenId && currentPosts.find(x => x.id === columnOpenId);
   document.querySelector('.write-box').classList.toggle('hidden', Boolean(p));  // 글을 보는 중엔 글쓰기 숨김 (시황과 같음)
@@ -1302,8 +1301,7 @@ function drawColumn(el) {
     const pages = Math.max(1, Math.ceil(currentPosts.length / COLUMN_PAGE_SIZE));
     columnPage = Math.min(Math.max(1, columnPage), pages);
     const shown = currentPosts.slice((columnPage - 1) * COLUMN_PAGE_SIZE, columnPage * COLUMN_PAGE_SIZE);
-    const draft = isAdmin() && currentModalTab === 'sihwang' ? '<div id="draftCard"></div>' : '';  // 관리자: 루틴이 쓴 오늘 초안
-    if (draft) setTimeout(drawSihwangDraft);
+    const draft = '';  // 시황도 바로 등록되므로 초안 카드는 더 이상 표시하지 않음 (drawSihwangDraft 코드는 남겨 둠)
     el.innerHTML = draft + (currentPosts.length ? `${seriesBandHtml(seriesOf((columnPage - 1) * COLUMN_PAGE_SIZE), shown.length)}<div class="col-list">${shown.map(x => `
       <button class="col-row" data-id="${escHtml(x.id)}" data-act="openColumn">
         <span class="col-title">${escHtml(x.title || stripColumnImgs(x.content).slice(0, 40))}</span>
