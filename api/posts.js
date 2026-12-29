@@ -191,16 +191,44 @@ const BLOCKED_NICKS = ['볼트티켓', '오늘의베스트이슈'];
 const BLOCKED_WORDS = ['볼트티켓', 'boltticket', 'bestissue', '소액결제현금화', '소액결제대출', '소액휴대폰결제', '콘텐츠이용료현금화'];
 const BLOCK_TTL = 30 * 86400;
 const BLOCK_TEXT = '글쓰기가 제한되었습니다';
+// 광고 의심 (운영자 외 모든 글): 허용 목록 밖의 링크·도메인, 메신저 아이디, 휴대폰 번호, 추천·부업 문구 → 등록 거절 + 차단
+const SAFE_HOSTS = /(^|\.)(upjong\.com|naver\.com|naver\.me|daum\.net|fss\.or\.kr|krx\.co\.kr|sec\.gov|amazon\.com|jd\.com|booking\.com|trip\.com|salesforce\.com|monday\.com|wix\.com|alarm\.com|crypto\.com)$/;  // 뒤쪽은 회사 이름이 도메인인 상장사 등
+const DOMAIN_RE = /(?:[a-z0-9-]+\.)+(?:com|net|kr|co|io|me|shop|xyz|info|biz|link|site|online|top|vip|club|app|ly|gg)(?![a-z0-9])/g;
+const CONTACT_RE = /(카톡|카툑|캬툑|(?<![가-힣])카|kakao|텔레|telegram|(?<![가-힣])라인\s*(?:아이디|id))\s*(아이디|id)?\s*[:：]\s*@?[a-z][a-z0-9_.-]{3,}/;
+const PHONE_RE = /(?<!\d)01[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)/;
+const AD_WORDS = ['쌀먹', '추천인코드', '재택부업', '재택알바', '고수익알바'];
+const looksLikeAd = text => {
+  const raw = String(text).normalize('NFKC').toLowerCase();
+  return (raw.match(DOMAIN_RE) || []).some(h => !SAFE_HOSTS.test(h)) || CONTACT_RE.test(raw) || PHONE_RE.test(raw)
+    || AD_WORDS.some(w => raw.replace(/\s+/g, '').includes(w));
+};
 const isBlockedWriter = (nick, ...texts) => {
   const joined = normalize([nick, ...texts].join(' ')).replace(/\s+/g, '');
-  return BLOCKED_NICKS.includes(nick) || BLOCKED_WORDS.some(w => joined.includes(w));
+  return BLOCKED_NICKS.includes(nick) || BLOCKED_WORDS.some(w => joined.includes(w)) || looksLikeAd([nick, ...texts].join('\n'));
 };
-async function checkBlocked(ip, nick, ...texts) {
-  const key = ip && ip !== 'unknown' ? 'spamip:' + crypto.createHash('sha256').update('spam:' + ip).digest('hex').slice(0, 24) : null;
-  if (key && Number((await redis([['EXISTS', key]]))[0])) throw new BadRequest(BLOCK_TEXT);
+const BLOCKED_UIDS = 'blockuids';  // 광고로 차단한 회원 아이디 (set, 해제는 SREM)
+const ipHash = ip => ip && ip !== 'unknown' ? crypto.createHash('sha256').update('spam:' + ip).digest('hex').slice(0, 24) : null;
+async function checkBlocked(ip, uid, nick, ...texts) {
+  const h = ipHash(ip), key = h && 'spamip:' + h;
+  const [ipBlocked, uidBlocked] = await redis([key ? ['EXISTS', key] : ['ECHO', '0'], uid ? ['SISMEMBER', BLOCKED_UIDS, uid] : ['ECHO', '0']]);
+  if (Number(ipBlocked) || Number(uidBlocked)) throw new BadRequest(BLOCK_TEXT);
   if (!isBlockedWriter(nick, ...texts)) return;
-  if (key) await redis([['SET', key, '1', 'EX', BLOCK_TTL]]);
+  const cmds = [...(key ? [['SET', key, '1', 'EX', BLOCK_TTL]] : []), ...(uid ? [['SADD', BLOCKED_UIDS, uid]] : [])];
+  if (cmds.length) await redis(cmds);
   throw new BadRequest(BLOCK_TEXT);
+}
+
+// 하루 글쓰기 제한 (한국시간 기준, 운영자 제외): 전체 5개, 같은 게시판 2개. 접속 IP와 회원 아이디(비회원은 브라우저)로 각각 셈. 삭제해도 횟수는 줄지 않음
+const DAY_LIMIT = 5, BOARD_DAY_LIMIT = 2;
+async function countDailyPost(ip, uid, cid, code) {
+  const h = ipHash(ip);
+  const keys = [h && 'ip:' + h, uid ? 'u:' + uid : 'c:' + cid].filter(Boolean).map(who => `daypost:${kstDay()}:${who}`);
+  const res = await redis(keys.flatMap(k => [['HINCRBY', k, 'all', 1], ['HINCRBY', k, 'b:' + code, 1], ['EXPIRE', k, 2 * 86400]]));
+  const over = i => keys.some((_, k) => Number(res[3 * k + i]) > (i ? BOARD_DAY_LIMIT : DAY_LIMIT));
+  const [all, board] = [over(0), over(1)];
+  if (!all && !board) return;
+  await redis(keys.flatMap(k => [['HINCRBY', k, 'all', -1], ['HINCRBY', k, 'b:' + code, -1]]));  // 거절한 글은 세지 않음
+  throw new BadRequest(all ? `글은 하루에 ${DAY_LIMIT}개까지 쓸 수 있습니다` : `같은 게시판에는 하루에 ${BOARD_DAY_LIMIT}개까지 쓸 수 있습니다`);
 }
 function checkBanned(text, label = '내용') {
   const raw = String(text).toLowerCase(), n = normalize(text), joined = n.replace(/\s+/g, '');
@@ -474,7 +502,7 @@ async function signup(b) {
   if (!MEMBER_NICK_RE.test(nick)) throw new BadRequest('닉네임은 한글 2~10자로 입력해주세요');
   if (nick === '익명' || RESERVED_NICK_RE.test(nick)) throw new BadRequest('사용할 수 없는 닉네임입니다');
   checkBanned(nick, '닉네임');
-  await checkBlocked(b._ip, nick, userId);
+  await checkBlocked(b._ip, null, nick, userId);
   if (password.length < MEMBER_PW_MIN || password.length > MEMBER_PW_MAX) throw new BadRequest(`비밀번호는 ${MEMBER_PW_MIN}~${MEMBER_PW_MAX}자로 입력해주세요`);
   const [ok, okIp] = await redis([['SET', `rl:signup:${b.cid}`, '1', 'NX', 'EX', 10], ['SET', `rl:signup:ip:${b._ip}`, '1', 'NX', 'EX', 10]]);
   if (ok !== 'OK' || okIp !== 'OK') throw new BadRequest('잠시 후 다시 시도해주세요');
@@ -817,6 +845,40 @@ async function handlePost(b, env = {}) {
     return imageStats(env, b.cleanup === true);
   }
 
+  // 관리자: 전체 회원 목록 (비밀번호 해시는 내보내지 않음)
+  if (b.action === 'adminMembers') {
+    await checkAdmin(b.adminKey, b._ip);
+    const keys = [];
+    let cursor = '0';
+    do {
+      const [[next, found]] = await redis([['SCAN', cursor, 'MATCH', 'user:*', 'COUNT', 1000]]);
+      cursor = String(next);
+      keys.push(...found);
+    } while (cursor !== '0');
+    if (!keys.length) return { members: [] };
+    const users = [];
+    const all = [...new Set(keys)];
+    for (let i = 0; i < all.length; i += 500) {
+      const [vals] = await redis([['MGET', ...all.slice(i, i + 500)]]);
+      users.push(...vals.filter(Boolean).map(x => JSON.parse(x)));
+    }
+    const res = await redis(users.flatMap(u => { const uid = u.id.toLowerCase(); return [['LLEN', `author:${u.nick}`], ['SCARD', `fav:${uid}`], ['SCARD', `mfollowers:${u.nick}`], ['SISMEMBER', BLOCKED_UIDS, uid]]; }));
+    const members = users.map((u, i) => ({ id: u.id, nick: u.nick, ts: u.ts, posts: Number(res[4 * i]) || 0, favs: Number(res[4 * i + 1]) || 0, followers: Number(res[4 * i + 2]) || 0, blocked: Number(res[4 * i + 3]) === 1 }));
+    return { members: members.sort((a, b2) => b2.ts - a.ts) };
+  }
+
+  // 관리자: 오늘(한국시간) 작성된 글 — 화면 정보 '오늘 신규 게시글'과 같은 기준
+  if (b.action === 'adminTodayPosts') {
+    await checkAdmin(b.adminKey, b._ip);
+    const [flat] = await redis([['HGETALL', 'postcount']]);
+    const codes = (flat || []).filter((_, i) => i % 2 === 0 && Number(flat[i + 1]) > 0);
+    if (!codes.length) return { posts: [] };
+    const lists = await redis(codes.map(c => ['LRANGE', `posts:${c}`, 0, -1]));
+    const today = kstDay();
+    const ids = lists.flat().filter(id => id && kstDayOf(postTs(id)) === today).sort((a, b2) => postTs(b2) - postTs(a)).slice(0, LIST_LIMIT);
+    return { posts: await loadPosts(ids, b.cid) };
+  }
+
   if (b.action === 'adminStats') {
     await checkAdmin(b.adminKey, b._ip);
     return siteStats();
@@ -845,7 +907,7 @@ async function handlePost(b, env = {}) {
     if (official) await checkAdmin(b.adminKey, b._ip);
     const member = !official && b.token ? await sessionUser(b.token) : null;
     if (!official && b.token && !member) throw new BadRequest('로그인이 만료되었습니다. 다시 로그인해주세요');
-    if (!official) await checkBlocked(b._ip, member ? member.nick : String(b.nick ?? '').trim(), b.title ?? '', b.content ?? '');
+    if (!official) await checkBlocked(b._ip, member?.id.toLowerCase(), member ? member.nick : String(b.nick ?? '').trim(), b.title ?? '', b.content ?? '');
     let nick, password;
     if (official) {
       nick = OPERATOR_NICK;
@@ -871,6 +933,8 @@ async function handlePost(b, env = {}) {
     const [ok, okIp] = await redis([['SET', `rl:${b.cid}`, '1', 'NX', 'EX', 5], ['SET', `rl:ip:${b._ip}`, '1', 'NX', 'EX', 2]]);
     if (ok !== 'OK' || okIp !== 'OK') throw new BadRequest('잠시 후 다시 등록해주세요');
 
+    if (!official) await countDailyPost(b._ip, member?.id.toLowerCase(), b.cid, b.code);
+
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const post = { id, code: b.code, nick, ...(title ? { title } : {}), content, sentiment, ts: Date.now(), ...(member ? { uid: member.id.toLowerCase() } : {}), ...(official ? { official: true } : {}) };
     await redis([
@@ -893,7 +957,7 @@ async function handlePost(b, env = {}) {
     const post = await authorize(String(b.id ?? ''), b.password, b.token, b.adminKey, b._ip);
     if (post.blind) throw new BadRequest('블라인드 처리된 글은 수정할 수 없습니다');
     const opPost = isOpBoardPost(post);
-    if (!post.official) await checkBlocked(b._ip, post.nick, b.title ?? '', b.content ?? '');
+    if (!post.official) await checkBlocked(b._ip, post.uid, post.nick, b.title ?? '', b.content ?? '');
     const oldImages = isColumnCode(post.code) || opPost ? imagesIn(post.content) : new Set();
     if (isColumnCode(post.code)) post.title = checkTitle(b.title);
     post.content = isColumnCode(post.code) ? checkColumn(post.code, b.content) : opPost ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);

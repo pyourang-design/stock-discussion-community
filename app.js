@@ -97,6 +97,8 @@ const ACTIONS = {
   openReports: () => openReports(),
   openContacts: () => openContacts(),
   openStats: () => openStats(),
+  openMembers: () => openMembers(),
+  openTodayPosts: () => openTodayPosts(),
   openAdminPw: () => openAdminPw(),
   adminChangePassword: () => adminChangePassword(),
   cleanupImages: el => cleanupImages(Number(el.dataset.n)),
@@ -2186,7 +2188,7 @@ async function adminChangePassword() {
 }
 
 // ── 관리자: 화면 정보 (사이트 통계) ──
-const tile = (label, value, sub = '') => `<div class="stat-tile"><div class="stat-label">${label}</div><div class="stat-value">${value}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ''}</div>`;
+const tile = (label, value, sub = '', act = '') => { const tag = act ? 'button' : 'div'; return `<${tag} class="stat-tile"${act ? ` type="button" data-act="${act}"` : ''}><div class="stat-label">${label}${act ? ' ›' : ''}</div><div class="stat-value">${value}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ''}</${tag}>`; };
 const fmtN = n => Number(n || 0).toLocaleString();
 const fmtDay = d => `${Number(d.slice(4, 6))}/${Number(d.slice(6, 8))}`;
 async function openStats() {
@@ -2203,8 +2205,8 @@ async function openStats() {
         ${tile('오늘 방문', fmtN(r.visits.today), `어제 ${fmtN(yday.views)}`)}
         ${tile('누적 방문', fmtN(r.visits.total))}
         ${tile('오늘 신규 회원', fmtN(r.members.today), `어제 ${fmtN(yday.members)}`)}
-        ${tile('전체 회원', fmtN(r.members.total))}
-        ${tile('오늘 신규 게시글', fmtN(r.posts.today), `어제 ${fmtN(yday.posts)}`)}
+        ${tile('전체 회원', fmtN(r.members.total), '', 'openMembers')}
+        ${tile('오늘 신규 게시글', fmtN(r.posts.today), `어제 ${fmtN(yday.posts)}`, 'openTodayPosts')}
         ${tile('누적 게시글', fmtN(r.posts.total))}
         ${tile('오늘 순방문자', fmtN(r.visits.todayVisitors), `${since}부터 집계`)}
         ${tile('누적 순방문자', fmtN(r.visits.totalVisitors), `${since}부터 집계`)}
@@ -2238,6 +2240,47 @@ async function openStats() {
     if (overlayStale(seq)) return;
     if (/관리자 비밀번호/.test(e.message)) adminLogout();
     showAuthorOverlay('📊 화면 정보', '', '', `<p class="empty-msg">불러오지 못했습니다. (${escHtml(e.message)})</p>`);
+  }
+}
+
+// ── 관리자: 전체 회원 · 오늘 신규 게시글 (화면 정보에서 누르면 열림) ──
+const BACK_TO_STATS = '<button class="btn-tool" data-act="openStats">‹ 화면 정보</button>';
+async function openMembers() {
+  const seq = overlayLoading('👥 전체 회원');
+  try {
+    const { members } = await api({}, { action: 'adminMembers', adminKey });
+    if (overlayStale(seq)) return;
+    showAuthorOverlay('👥 전체 회원', `${fmtN(members.length)}명 · 최근 가입순`, BACK_TO_STATS, members.length ? `<div class="stat-wrap"><table class="stat-table">
+      <thead><tr><th>닉네임 / 아이디</th><th>가입일</th><th>글</th><th>관심</th><th>팔로워</th></tr></thead>
+      <tbody>${members.map(m => `<tr>
+        <td><button class="author-stock" data-act="openAuthor" data-nick="${escHtml(m.nick)}">${escHtml(m.nick)}</button>${m.blocked ? ' <span class="report-count">차단</span>' : ''}<div class="stat-sub">${escHtml(m.id)}</div></td>
+        <td>${new Date(m.ts).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: '2-digit', month: 'numeric', day: 'numeric' })}</td>
+        <td>${fmtN(m.posts)}</td><td>${fmtN(m.favs)}</td><td>${fmtN(m.followers)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-msg">회원이 없습니다.</p>');
+  } catch (e) {
+    if (overlayStale(seq)) return;
+    showAuthorOverlay('👥 전체 회원', '', BACK_TO_STATS, `<p class="empty-msg">불러오지 못했습니다. (${escHtml(e.message)})</p>`);
+  }
+}
+
+async function openTodayPosts() {
+  const seq = overlayLoading('📝 오늘 신규 게시글');
+  try {
+    const { posts } = await api({}, { action: 'adminTodayPosts', adminKey });
+    if (overlayStale(seq)) return;
+    showAuthorOverlay('📝 오늘 신규 게시글', `${fmtN(posts.length)}건 · 최신순`, BACK_TO_STATS, posts.length ? posts.map(p => `
+      <div class="post-item">
+        <div class="post-header">
+          <button class="author-stock" ${OP_CODES[p.code] ? `data-act="columnLink" data-tab="${OP_CODES[p.code]}"` : `data-act="openStock" data-code="${escHtml(p.code)}"`}>${OP_CODES[p.code] ? OP_BOARDS[OP_CODES[p.code]].name : escHtml(findStock(p.code)?.name || p.code)}</button>
+          <span class="post-nick">${escHtml(p.nick)}</span>${memberBadgeHtml(p)}
+          <span class="post-time">${timeAgo(p.ts)}</span>${viewsHtml(p)}
+        </div>
+        ${p.title ? `<div class="post-body"><b>${escHtml(p.title)}</b></div>` : ''}
+        <div class="post-body">${escHtml(p.content.length > 200 ? p.content.slice(0, 200) + '…' : p.content)}</div>
+        <div class="post-tools">${adminDeleteBtnHtml(p)}</div>
+      </div>`).join('') : '<p class="empty-msg">오늘 작성된 글이 없습니다.</p>');
+  } catch (e) {
+    if (overlayStale(seq)) return;
+    showAuthorOverlay('📝 오늘 신규 게시글', '', BACK_TO_STATS, `<p class="empty-msg">불러오지 못했습니다. (${escHtml(e.message)})</p>`);
   }
 }
 
