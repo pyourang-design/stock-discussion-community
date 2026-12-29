@@ -186,6 +186,22 @@ const normalize = t => ALLOWED.reduce((x, w) => x.split(w).join(''), String(t).t
   .replace(/[.,·~!@#$%^&*()\-_=+\[\]{}|;:'"<>?/\\]/g, '');
 // 기호가 들어간 금칙어(t.me/ 등)는 원문 그대로만 비교 (settlement → tme 같은 오탐 방지)
 const BANNED_N = BANNED.map(w => ({ w, n: /[^가-힣ㄱ-ㅎa-z0-9]/.test(w) ? null : normalize(w) }));
+// 차단한 광고 작성자 (2026-12-30): 닉네임·광고 문구로 글을 쓰려 하면 접속 IP(해시)를 30일간 글쓰기 차단 — 닉네임을 바꿔도 막히게
+const BLOCKED_NICKS = ['볼트티켓', '오늘의베스트이슈'];
+const BLOCKED_WORDS = ['볼트티켓', 'boltticket', 'bestissue', '소액결제현금화', '소액결제대출', '소액휴대폰결제', '콘텐츠이용료현금화'];
+const BLOCK_TTL = 30 * 86400;
+const BLOCK_TEXT = '글쓰기가 제한되었습니다';
+const isBlockedWriter = (nick, ...texts) => {
+  const joined = normalize([nick, ...texts].join(' ')).replace(/\s+/g, '');
+  return BLOCKED_NICKS.includes(nick) || BLOCKED_WORDS.some(w => joined.includes(w));
+};
+async function checkBlocked(ip, nick, ...texts) {
+  const key = ip && ip !== 'unknown' ? 'spamip:' + crypto.createHash('sha256').update('spam:' + ip).digest('hex').slice(0, 24) : null;
+  if (key && Number((await redis([['EXISTS', key]]))[0])) throw new BadRequest(BLOCK_TEXT);
+  if (!isBlockedWriter(nick, ...texts)) return;
+  if (key) await redis([['SET', key, '1', 'EX', BLOCK_TTL]]);
+  throw new BadRequest(BLOCK_TEXT);
+}
 function checkBanned(text, label = '내용') {
   const raw = String(text).toLowerCase(), n = normalize(text), joined = n.replace(/\s+/g, '');
   const hit = BANNED_N.find(b => (b.n ? n.includes(b.n) : raw.includes(b.w))) || SPAM_JOINED.find(w => joined.includes(w));
@@ -458,6 +474,7 @@ async function signup(b) {
   if (!MEMBER_NICK_RE.test(nick)) throw new BadRequest('닉네임은 한글 2~10자로 입력해주세요');
   if (nick === '익명' || RESERVED_NICK_RE.test(nick)) throw new BadRequest('사용할 수 없는 닉네임입니다');
   checkBanned(nick, '닉네임');
+  await checkBlocked(b._ip, nick, userId);
   if (password.length < MEMBER_PW_MIN || password.length > MEMBER_PW_MAX) throw new BadRequest(`비밀번호는 ${MEMBER_PW_MIN}~${MEMBER_PW_MAX}자로 입력해주세요`);
   const [ok, okIp] = await redis([['SET', `rl:signup:${b.cid}`, '1', 'NX', 'EX', 10], ['SET', `rl:signup:ip:${b._ip}`, '1', 'NX', 'EX', 10]]);
   if (ok !== 'OK' || okIp !== 'OK') throw new BadRequest('잠시 후 다시 시도해주세요');
@@ -828,6 +845,7 @@ async function handlePost(b, env = {}) {
     if (official) await checkAdmin(b.adminKey, b._ip);
     const member = !official && b.token ? await sessionUser(b.token) : null;
     if (!official && b.token && !member) throw new BadRequest('로그인이 만료되었습니다. 다시 로그인해주세요');
+    if (!official) await checkBlocked(b._ip, member ? member.nick : String(b.nick ?? '').trim(), b.title ?? '', b.content ?? '');
     let nick, password;
     if (official) {
       nick = OPERATOR_NICK;
@@ -875,6 +893,7 @@ async function handlePost(b, env = {}) {
     const post = await authorize(String(b.id ?? ''), b.password, b.token, b.adminKey, b._ip);
     if (post.blind) throw new BadRequest('블라인드 처리된 글은 수정할 수 없습니다');
     const opPost = isOpBoardPost(post);
+    if (!post.official) await checkBlocked(b._ip, post.nick, b.title ?? '', b.content ?? '');
     const oldImages = isColumnCode(post.code) || opPost ? imagesIn(post.content) : new Set();
     if (isColumnCode(post.code)) post.title = checkTitle(b.title);
     post.content = isColumnCode(post.code) ? checkColumn(post.code, b.content) : opPost ? checkRich(b.content) : checkContent(b.content, MAX_CONTENT);
