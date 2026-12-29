@@ -71,6 +71,7 @@
 //   views:total        사이트 누적 조회수, views:{YYYYMMDD} 날짜별(한국시간) 조회수 (400일 보관)
 //   uv:total, uv:{YYYYMMDD}  순방문자(브라우저 cid 기준 HyperLogLog, 2026-10-14부터 집계, 날짜별 400일 보관)
 //   postviews          게시글 id → 조회수 (hash)
+//   pvd:{YYYYMMDD}     그날의 게시글 id → 조회수 (hash, 400일, 2026-12-30부터 — 관리자 화면 '날짜별 조회수 순위')
 //   게시글의 uid(회원 아이디)는 서버에서만 쓰고 응답에서는 member: true 로만 표시
 import crypto from 'crypto';
 import { COLUMN_ORDER_KEY, COLUMN_SERIES, sortColumns } from './_colorder.js';
@@ -609,7 +610,7 @@ async function handleGet(q) {
   throw new BadRequest('조회 조건이 없습니다');
 }
 
-const STRING_FIELDS = ['action', 'cid', 'code', 'id', 'token', 'nick', 'password', 'adminKey', 'content', 'title', 'userId', 'reason', 'message', 'email', 'name', 'type', 'sentiment', 'ref'];
+const STRING_FIELDS = ['action', 'cid', 'code', 'id', 'token', 'nick', 'password', 'adminKey', 'content', 'title', 'userId', 'reason', 'message', 'email', 'name', 'type', 'sentiment', 'ref', 'day'];
 async function handlePost(b, env = {}) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequest('요청 형식이 올바르지 않습니다');
   for (const k of STRING_FIELDS) if (b[k] != null && typeof b[k] !== 'string') throw new BadRequest(`${k} 값이 올바르지 않습니다`);
@@ -710,7 +711,8 @@ async function handlePost(b, env = {}) {
     const [ok] = bot ? [null] : await redis([['SET', viewKey, '1', 'NX', 'EX', BOARD_VIEW_GAP]]);
     const res = ok === 'OK' ? await redis(ids.map(id => ['HINCRBY', 'postviews', id, 1])) : (await redis([['HMGET', 'postviews', ...ids]]))[0];
     // 날짜별 글 조회수 (관리자 화면 정보 '오늘 조회수'·최근 14일, 2026-10-15부터)
-    if (ok === 'OK') await redis([['INCRBY', `pv:${kstDay()}`, ids.length], ['EXPIRE', `pv:${kstDay()}`, 400 * 86400]]);
+    if (ok === 'OK') await redis([['INCRBY', `pv:${kstDay()}`, ids.length], ['EXPIRE', `pv:${kstDay()}`, 400 * 86400],
+      ...ids.map(id => ['HINCRBY', `pvd:${kstDay()}`, id, 1]), ['EXPIRE', `pvd:${kstDay()}`, 400 * 86400]]);
     return { views: Object.fromEntries(ids.map((id, i) => [id, Number(res[i]) || 0])) };
   }
 
@@ -867,16 +869,27 @@ async function handlePost(b, env = {}) {
     return { members: members.sort((a, b2) => b2.ts - a.ts) };
   }
 
-  // 관리자: 오늘(한국시간) 작성된 글 — 화면 정보 '오늘 신규 게시글'과 같은 기준
-  if (b.action === 'adminTodayPosts') {
+  // 관리자: 그날(한국시간, 생략하면 오늘) 작성된 글 — 화면 정보의 게시글 수와 같은 기준
+  if (b.action === 'adminDayPosts') {
     await checkAdmin(b.adminKey, b._ip);
+    const day = /^\d{8}$/.test(b.day || '') ? b.day : kstDay();
     const [flat] = await redis([['HGETALL', 'postcount']]);
     const codes = (flat || []).filter((_, i) => i % 2 === 0 && Number(flat[i + 1]) > 0);
-    if (!codes.length) return { posts: [] };
+    if (!codes.length) return { day, posts: [] };
     const lists = await redis(codes.map(c => ['LRANGE', `posts:${c}`, 0, -1]));
-    const today = kstDay();
-    const ids = lists.flat().filter(id => id && kstDayOf(postTs(id)) === today).sort((a, b2) => postTs(b2) - postTs(a)).slice(0, LIST_LIMIT);
-    return { posts: await loadPosts(ids, b.cid) };
+    const ids = lists.flat().filter(id => id && kstDayOf(postTs(id)) === day).sort((a, b2) => postTs(b2) - postTs(a)).slice(0, LIST_LIMIT);
+    return { day, posts: await loadPosts(ids, b.cid) };
+  }
+
+  // 관리자: 그날 조회수가 많은 글 순위 (상위 50개, 삭제된 글 제외)
+  if (b.action === 'adminDayViews') {
+    await checkAdmin(b.adminKey, b._ip);
+    const day = /^\d{8}$/.test(b.day || '') ? b.day : kstDay();
+    const [flat] = await redis([['HGETALL', `pvd:${day}`]]);
+    const views = new Map();
+    for (let i = 0; i < (flat || []).length; i += 2) views.set(flat[i], Number(flat[i + 1]) || 0);
+    const ids = [...views.keys()].sort((a, b2) => views.get(b2) - views.get(a)).slice(0, 50);
+    return { day, posts: (await loadPosts(ids, b.cid)).map(p => ({ ...p, dayViews: views.get(p.id) })) };
   }
 
   if (b.action === 'adminStats') {

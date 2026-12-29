@@ -98,7 +98,8 @@ const ACTIONS = {
   openContacts: () => openContacts(),
   openStats: () => openStats(),
   openMembers: () => openMembers(),
-  openTodayPosts: () => openTodayPosts(),
+  openDayPosts: el => openDayPosts(el.dataset.day),
+  openDayViews: el => openDayViews(el.dataset.day),
   openAdminPw: () => openAdminPw(),
   adminChangePassword: () => adminChangePassword(),
   cleanupImages: el => cleanupImages(Number(el.dataset.n)),
@@ -2206,11 +2207,11 @@ async function openStats() {
         ${tile('누적 방문', fmtN(r.visits.total))}
         ${tile('오늘 신규 회원', fmtN(r.members.today), `어제 ${fmtN(yday.members)}`)}
         ${tile('전체 회원', fmtN(r.members.total), '', 'openMembers')}
-        ${tile('오늘 신규 게시글', fmtN(r.posts.today), `어제 ${fmtN(yday.posts)}`, 'openTodayPosts')}
+        ${tile('오늘 신규 게시글', fmtN(r.posts.today), `어제 ${fmtN(yday.posts)}`, 'openDayPosts')}
         ${tile('누적 게시글', fmtN(r.posts.total))}
         ${tile('오늘 순방문자', fmtN(r.visits.todayVisitors), `${since}부터 집계`)}
         ${tile('누적 순방문자', fmtN(r.visits.totalVisitors), `${since}부터 집계`)}
-        ${tile('오늘 조회수', fmtN(r.posts.viewsToday), `어제 ${yday.day < pvSince ? '-' : fmtN(yday.postViews)}`)}
+        ${tile('오늘 조회수', fmtN(r.posts.viewsToday), `어제 ${yday.day < pvSince ? '-' : fmtN(yday.postViews)}`, 'openDayViews')}
         ${tile('누적 조회수', fmtN(r.posts.views))}
         ${tile('신고된 글', fmtN(r.pending.reported))}
         ${tile('문의', fmtN(r.pending.contacts))}
@@ -2221,8 +2222,8 @@ async function openStats() {
         <tbody>${r.days.map(d => `<tr>
           <td>${fmtDay(d.day)}</td>
           <td>${d.day < r.visits.visitorsSince ? '-' : fmtN(d.visitors)}</td>
-          <td class="stat-bar-cell">${d.day < pvSince ? '-' : `<span class="stat-bar" style="width:${Math.round((d.postViews || 0) / maxViews * 100)}%"></span><span>${fmtN(d.postViews)}</span>`}</td>
-          <td>${fmtN(d.members)}</td><td>${fmtN(d.posts)}</td></tr>`).join('')}</tbody>
+          <td class="stat-bar-cell">${d.day < pvSince ? '-' : `<span class="stat-bar" style="width:${Math.round((d.postViews || 0) / maxViews * 100)}%"></span><button class="stat-link" data-act="openDayViews" data-day="${d.day}">${fmtN(d.postViews)}</button>`}</td>
+          <td>${fmtN(d.members)}</td><td>${d.posts ? `<button class="stat-link" data-act="openDayPosts" data-day="${d.day}">${fmtN(d.posts)}</button>` : 0}</td></tr>`).join('')}</tbody>
       </table>
       <h3 class="stat-h">유입 경로 TOP 10 <small>최근 ${r.days.length}일 · ${fmtDay(r.refs?.since || '20261102')}부터 집계</small></h3>
       ${r.refs?.top?.length ? `<table class="stat-table">
@@ -2262,27 +2263,34 @@ async function openMembers() {
   }
 }
 
-async function openTodayPosts() {
-  const seq = overlayLoading('📝 오늘 신규 게시글');
-  try {
-    const { posts } = await api({}, { action: 'adminTodayPosts', adminKey });
-    if (overlayStale(seq)) return;
-    showAuthorOverlay('📝 오늘 신규 게시글', `${fmtN(posts.length)}건 · 최신순`, BACK_TO_STATS, posts.length ? posts.map(p => `
+const adminPostHtml = (p, extra = '') => `
       <div class="post-item">
         <div class="post-header">
-          <button class="author-stock" ${OP_CODES[p.code] ? `data-act="columnLink" data-tab="${OP_CODES[p.code]}"` : `data-act="openStock" data-code="${escHtml(p.code)}"`}>${OP_CODES[p.code] ? OP_BOARDS[OP_CODES[p.code]].name : escHtml(findStock(p.code)?.name || p.code)}</button>
+          ${extra}<button class="author-stock" ${OP_CODES[p.code] ? `data-act="columnLink" data-tab="${OP_CODES[p.code]}" data-id="${escHtml(p.id)}"` : `data-act="openStock" data-code="${escHtml(p.code)}"`}>${OP_CODES[p.code] ? OP_BOARDS[OP_CODES[p.code]].name : escHtml(findStock(p.code)?.name || p.code)}</button>
           <span class="post-nick">${escHtml(p.nick)}</span>${memberBadgeHtml(p)}
           <span class="post-time">${timeAgo(p.ts)}</span>${viewsHtml(p)}
         </div>
         ${p.title ? `<div class="post-body"><b>${escHtml(p.title)}</b></div>` : ''}
         <div class="post-body">${escHtml(p.content.length > 200 ? p.content.slice(0, 200) + '…' : p.content)}</div>
         <div class="post-tools">${adminDeleteBtnHtml(p)}</div>
-      </div>`).join('') : '<p class="empty-msg">오늘 작성된 글이 없습니다.</p>');
+      </div>`;
+
+// 날짜별 목록 (day 생략 = 오늘): 작성된 글 / 조회수 순위
+async function openDayList(title, action, day, sub, html, empty) {
+  const seq = overlayLoading(title);
+  try {
+    const r = await api({}, { action, adminKey, ...(day ? { day } : {}) });
+    if (overlayStale(seq)) return;
+    showAuthorOverlay(title, `${fmtDay(r.day)} · ${sub(r.posts)}`, BACK_TO_STATS, r.posts.length ? r.posts.map(html).join('') : `<p class="empty-msg">${empty}</p>`);
   } catch (e) {
     if (overlayStale(seq)) return;
-    showAuthorOverlay('📝 오늘 신규 게시글', '', BACK_TO_STATS, `<p class="empty-msg">불러오지 못했습니다. (${escHtml(e.message)})</p>`);
+    showAuthorOverlay(title, '', BACK_TO_STATS, `<p class="empty-msg">불러오지 못했습니다. (${escHtml(e.message)})</p>`);
   }
 }
+const openDayPosts = day => openDayList('📝 게시글', 'adminDayPosts', day, posts => `${fmtN(posts.length)}건 · 최신순`, p => adminPostHtml(p), '이 날 작성된 글이 없습니다.');
+const openDayViews = day => openDayList('👀 조회수 순위', 'adminDayViews', day, posts => `상위 ${posts.length}개 글`,
+  (p, i) => adminPostHtml(p, `<span class="report-count">${i + 1}위 · ${fmtN(p.dayViews)}회</span>`),
+  '글별 조회수 기록이 없습니다. 글별 기록은 12/30부터 쌓입니다.');
 
 // 칼럼 사진 저장소 현황 (Cloudflare KV 무료 1GB) · 안 쓰는 사진 정리
 const fmtMB = b => (b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 2 : 1) + 'MB';
