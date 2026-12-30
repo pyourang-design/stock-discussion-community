@@ -110,7 +110,8 @@ async function publishSihwang(market, title, content) {
 }
 
 // 월별 주요 일정 체크포인트 (2026-12-14~, 매월 루틴): market 'monthly' — op 'data'는 이번 달·다음 달 정보와 지난 글 제목, op 'save'는 board 'market'(주식 시장 경제 게시판 SECMKT, 국내+미국 일정) | 'us'(미국 주식 게시판 SECUSA, 미국 일정)에 바로 등록. 매월 말일 10:00 KST 루틴
-const MONTHLY_BOARDS = { market: 'SECMKT', us: 'SECUSA' };
+// 업종 게시판(semi 반도체·bio 바이오·battery 2차전지·로봇)은 같은 방식으로 분기마다 (2026-12-30, 3·6·9·12월 말일 11:00 KST 루틴, month = 분기 첫 달)
+const MONTHLY_BOARDS = { market: 'SECMKT', us: 'SECUSA', semi: 'SECSEM', bio: 'SECBIO', battery: 'SECBAT' };
 async function monthlyData(now) {
   const kst = new Date(now + 9 * 3600e3), y = kst.getUTCFullYear(), m = kst.getUTCMonth();
   const ym = d => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -127,7 +128,9 @@ async function monthlyData(now) {
   return { today: kst.toISOString().slice(0, 10), isLastDayOfMonth: isLastDay, thisMonth: ym(cur), nextMonth: ym(next), alreadyPublishedForNextMonth: done, recentTitles };
 }
 async function publishMonthly(b) {
-  const board = b.board === 'us' ? 'us' : 'market', code = MONTHLY_BOARDS[board];
+  const board = String(b.board ?? 'market');
+  if (!Object.hasOwn(MONTHLY_BOARDS, board)) return { error: `board는 ${Object.keys(MONTHLY_BOARDS).join(' | ')}` };
+  const code = MONTHLY_BOARDS[board];
   const title = String(b.title ?? '').replace(/\s+/g, ' ').trim(), content = String(b.content ?? '').replace(/\r\n/g, '\n').trim();
   const month = String(b.month ?? '');
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "month는 'YYYY-MM' 형식" };
